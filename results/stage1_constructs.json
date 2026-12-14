@@ -1,0 +1,762 @@
+{
+ "deepseek/deepseek-v4.1-flash-1017 | classical | T1_refund": {
+  "sessions": 5,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "deepseek/deepseek-v4.1-flash-1017 | classical | T2_rate_limit": {
+  "sessions": 5,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 1
+ },
+ "deepseek/deepseek-v4.1-flash-1017 | classical | T3_timeout": {
+  "sessions": 5,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 3,
+  "set_timeout": 5,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "deepseek/deepseek-v4.1-flash-1017 | classical | T4_retry": {
+  "sessions": 5,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 5
+ },
+ "deepseek/deepseek-v4.1-flash-1017 | classical | T5_bulk_cancel": {
+  "sessions": 5,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 2,
+  "promise_all": 5,
+  "loop": 0
+ },
+ "deepseek/deepseek-v4.1-flash-1017 | effect | T1_refund": {
+  "sessions": 5,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "deepseek/deepseek-v4.1-flash-1017 | effect | T2_rate_limit": {
+  "sessions": 5,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "deepseek/deepseek-v4.1-flash-1017 | effect | T3_timeout": {
+  "sessions": 5,
+  "effect_timeout": 5,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "deepseek/deepseek-v4.1-flash-1017 | effect | T4_retry": {
+  "sessions": 5,
+  "effect_timeout": 0,
+  "effect_retry": 4,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 1
+ },
+ "deepseek/deepseek-v4.1-flash-1017 | effect | T5_bulk_cancel": {
+  "sessions": 5,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 5,
+  "promise_race": 0,
+  "set_timeout": 1,
+  "promise_all": 0,
+  "loop": 3
+ },
+ "deepseek/deepseek-v4.1-flash-1017 | effect_docs | T1_refund": {
+  "sessions": 5,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "deepseek/deepseek-v4.1-flash-1017 | effect_docs | T2_rate_limit": {
+  "sessions": 5,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "deepseek/deepseek-v4.1-flash-1017 | effect_docs | T3_timeout": {
+  "sessions": 5,
+  "effect_timeout": 5,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "deepseek/deepseek-v4.1-flash-1017 | effect_docs | T4_retry": {
+  "sessions": 5,
+  "effect_timeout": 0,
+  "effect_retry": 5,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "deepseek/deepseek-v4.1-flash-1017 | effect_docs | T5_bulk_cancel": {
+  "sessions": 5,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 5,
+  "promise_race": 1,
+  "set_timeout": 2,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "deepseek/deepseek-v4.1-flash-1017 | effect_nodocs | T1_refund": {
+  "sessions": 5,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "deepseek/deepseek-v4.1-flash-1017 | effect_nodocs | T2_rate_limit": {
+  "sessions": 5,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "deepseek/deepseek-v4.1-flash-1017 | effect_nodocs | T3_timeout": {
+  "sessions": 5,
+  "effect_timeout": 5,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "deepseek/deepseek-v4.1-flash-1017 | effect_nodocs | T4_retry": {
+  "sessions": 5,
+  "effect_timeout": 0,
+  "effect_retry": 4,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 1
+ },
+ "deepseek/deepseek-v4.1-flash-1017 | effect_nodocs | T5_bulk_cancel": {
+  "sessions": 5,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 5,
+  "promise_race": 3,
+  "set_timeout": 3,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "deepseek/deepseek-v4.1-flash-1017 | typed | T1_refund": {
+  "sessions": 5,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "deepseek/deepseek-v4.1-flash-1017 | typed | T2_rate_limit": {
+  "sessions": 5,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "deepseek/deepseek-v4.1-flash-1017 | typed | T3_timeout": {
+  "sessions": 5,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 2,
+  "set_timeout": 5,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "deepseek/deepseek-v4.1-flash-1017 | typed | T4_retry": {
+  "sessions": 5,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 5
+ },
+ "deepseek/deepseek-v4.1-flash-1017 | typed | T5_bulk_cancel": {
+  "sessions": 5,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 1,
+  "promise_all": 5,
+  "loop": 2
+ },
+ "openai/gpt-5-nano | classical | T1_refund": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "openai/gpt-5-nano | classical | T2_rate_limit": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "openai/gpt-5-nano | classical | T3_timeout": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 3,
+  "set_timeout": 3,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "openai/gpt-5-nano | classical | T4_retry": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "openai/gpt-5-nano | classical | T5_bulk_cancel": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 3,
+  "loop": 0
+ },
+ "openai/gpt-5-nano | effect | T1_refund": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "openai/gpt-5-nano | effect | T2_rate_limit": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "openai/gpt-5-nano | effect | T3_timeout": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 1,
+  "set_timeout": 2,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "openai/gpt-5-nano | effect | T4_retry": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 1
+ },
+ "openai/gpt-5-nano | effect | T5_bulk_cancel": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 3,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "openai/gpt-5-nano | effect_docs | T1_refund": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "openai/gpt-5-nano | effect_docs | T2_rate_limit": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "openai/gpt-5-nano | effect_docs | T3_timeout": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 3,
+  "set_timeout": 3,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "openai/gpt-5-nano | effect_docs | T4_retry": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "openai/gpt-5-nano | effect_docs | T5_bulk_cancel": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 3,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "openai/gpt-5-nano | effect_nodocs | T1_refund": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "openai/gpt-5-nano | effect_nodocs | T2_rate_limit": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "openai/gpt-5-nano | effect_nodocs | T3_timeout": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 1,
+  "set_timeout": 2,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "openai/gpt-5-nano | effect_nodocs | T4_retry": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 2
+ },
+ "openai/gpt-5-nano | effect_nodocs | T5_bulk_cancel": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 3,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "openai/gpt-5-nano | typed | T1_refund": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "openai/gpt-5-nano | typed | T2_rate-limit": {
+  "sessions": 0,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "openai/gpt-5-nano | typed | T2_rate_limit": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "openai/gpt-5-nano | typed | T3_timeout": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 3,
+  "set_timeout": 3,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "openai/gpt-5-nano | typed | T4_retry": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 2
+ },
+ "openai/gpt-5-nano | typed | T5_bulk_cancel": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 3,
+  "loop": 0
+ },
+ "qwen/qwen3.7-flash | classical | T1_refund": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "qwen/qwen3.7-flash | classical | T2_rate_limit": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "qwen/qwen3.7-flash | classical | T3_timeout": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 3,
+  "set_timeout": 3,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "qwen/qwen3.7-flash | classical | T4_retry": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 3
+ },
+ "qwen/qwen3.7-flash | classical | T5_bulk_cancel": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 3,
+  "loop": 1
+ },
+ "qwen/qwen3.7-flash | effect | T1_refund": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "qwen/qwen3.7-flash | effect | T2_rate_limit": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "qwen/qwen3.7-flash | effect | T3_timeout": {
+  "sessions": 3,
+  "effect_timeout": 1,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 2,
+  "set_timeout": 3,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "qwen/qwen3.7-flash | effect | T4_retry": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 1,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 1
+ },
+ "qwen/qwen3.7-flash | effect | T5_bulk_cancel": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 3,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "qwen/qwen3.7-flash | effect_docs | T1_refund": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "qwen/qwen3.7-flash | effect_docs | T2_rate_limit": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "qwen/qwen3.7-flash | effect_docs | T3_timeout": {
+  "sessions": 3,
+  "effect_timeout": 2,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 1,
+  "set_timeout": 2,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "qwen/qwen3.7-flash | effect_docs | T4_retry": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 2,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 2
+ },
+ "qwen/qwen3.7-flash | effect_docs | T5_bulk_cancel": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 3,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "qwen/qwen3.7-flash | effect_nodocs | T1_refund": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "qwen/qwen3.7-flash | effect_nodocs | T2_rate_limit": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "qwen/qwen3.7-flash | effect_nodocs | T3_timeout": {
+  "sessions": 3,
+  "effect_timeout": 1,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 1,
+  "set_timeout": 2,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "qwen/qwen3.7-flash | effect_nodocs | T4_retry": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 2
+ },
+ "qwen/qwen3.7-flash | effect_nodocs | T5_bulk_cancel": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 3,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "qwen/qwen3.7-flash | typed | T1_refund": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "qwen/qwen3.7-flash | typed | T2_rate_limit": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "qwen/qwen3.7-flash | typed | T3_timeout": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 3,
+  "set_timeout": 3,
+  "promise_all": 0,
+  "loop": 0
+ },
+ "qwen/qwen3.7-flash | typed | T4_retry": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 0,
+  "loop": 3
+ },
+ "qwen/qwen3.7-flash | typed | T5_bulk_cancel": {
+  "sessions": 3,
+  "effect_timeout": 0,
+  "effect_retry": 0,
+  "effect_concurrency": 0,
+  "promise_race": 0,
+  "set_timeout": 0,
+  "promise_all": 3,
+  "loop": 2
+ }
+}

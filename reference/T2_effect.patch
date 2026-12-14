@@ -1,0 +1,203 @@
+diff -ruN -x node_modules -x PROJECT.md a/src/adapters/driverRateLimiter.ts b/src/adapters/driverRateLimiter.ts
+--- a/src/adapters/driverRateLimiter.ts	1969-12-31 19:00:00
++++ b/src/adapters/driverRateLimiter.ts	2026-12-03 00:10:43
+@@ -0,0 +1,31 @@
++import { Effect, Layer } from "effect"
++import { RateLimited, ServiceUnavailable, Unexpected } from "../domain/errors.js"
++import { DriverError } from "../drivers.js"
++import type { RateLimiterDriver } from "../drivers.js"
++import { RateLimiter } from "../ports/index.js"
++
++function translate(cause: unknown): ServiceUnavailable | Unexpected {
++  if (cause instanceof DriverError && cause.kind === "limiter_unavailable") {
++    return new ServiceUnavailable({ service: "rate limiter" })
++  }
++  return new Unexpected({ detail: "rate limiter failed unexpectedly" })
++}
++
++export const driverRateLimiterLayer = (driver: RateLimiterDriver): Layer.Layer<RateLimiter> =>
++  Layer.succeed(
++    RateLimiter,
++    RateLimiter.of({
++      acquire: Effect.fn("RateLimiter.acquire")(function*(customerId) {
++        const allowed: unknown = yield* Effect.tryPromise({
++          try: () => driver.tryAcquire(customerId),
++          catch: translate
++        })
++        if (typeof allowed !== "boolean") {
++          return yield* new Unexpected({ detail: "rate limiter returned a malformed answer" })
++        }
++        if (!allowed) {
++          return yield* new RateLimited({ customerId })
++        }
++      })
++    })
++  )
+diff -ruN -x node_modules -x PROJECT.md a/src/api.ts b/src/api.ts
+--- a/src/api.ts	2026-12-03 00:04:48
++++ b/src/api.ts	2026-12-03 00:10:43
+@@ -56,6 +56,7 @@
+   | "service_unavailable"
+   | "order_not_found"
+   | "invalid_state"
++  | "rate_limited"
+   | "internal_error"
+ 
+ export type Response =
+diff -ruN -x node_modules -x PROJECT.md a/src/domain/errors.ts b/src/domain/errors.ts
+--- a/src/domain/errors.ts	2026-12-03 00:05:38
++++ b/src/domain/errors.ts	2026-12-03 00:10:43
+@@ -19,7 +19,7 @@
+ }) {}
+ 
+ export class ServiceUnavailable extends Schema.TaggedError<ServiceUnavailable>()("ServiceUnavailable", {
+-  service: Schema.Literals(["gateway", "inventory"])
++  service: Schema.Literals(["gateway", "inventory", "rate limiter"])
+ }) {}
+ 
+ export class OrderNotFound extends Schema.TaggedError<OrderNotFound>()("OrderNotFound", {
+@@ -31,6 +31,10 @@
+   status: Schema.String
+ }) {}
+ 
++export class RateLimited extends Schema.TaggedError<RateLimited>()("RateLimited", {
++  customerId: Schema.String
++}) {}
++
+ /** A failure that the service does not know how to classify. */
+ export class Unexpected extends Schema.TaggedError<Unexpected>()("Unexpected", {
+   detail: Schema.String
+@@ -50,4 +54,5 @@
+   | ServiceUnavailable
+   | OrderNotFound
+   | InvalidState
++  | RateLimited
+   | Unexpected
+diff -ruN -x node_modules -x PROJECT.md a/src/index.ts b/src/index.ts
+--- a/src/index.ts	2026-12-03 00:05:46
++++ b/src/index.ts	2026-12-03 00:10:43
+@@ -3,11 +3,20 @@
+ import { driverGatewayLayer } from "./adapters/driverGateway.js"
+ import { driverInventoryLayer } from "./adapters/driverInventory.js"
+ import { driverNotifierLayer } from "./adapters/driverNotifier.js"
++import { driverRateLimiterLayer } from "./adapters/driverRateLimiter.js"
+ import { inMemoryOrderRepositoryLayer, timeSourceLayer, warningLogLayer } from "./adapters/memory.js"
+ import type { AppError } from "./domain/errors.js"
+ import type { Order } from "./domain/order.js"
+ import type { Drivers } from "./drivers.js"
+-import type { Inventory, Notifier, OrderRepository, PaymentGateway, TimeSource, WarningLog } from "./ports/index.js"
++import type {
++  Inventory,
++  Notifier,
++  OrderRepository,
++  PaymentGateway,
++  RateLimiter,
++  TimeSource,
++  WarningLog
++} from "./ports/index.js"
+ import { cancelOrder, getOrder, shipOrder } from "./usecases/orderLifecycle.js"
+ import { placeOrder } from "./usecases/placeOrder.js"
+ 
+@@ -20,6 +29,7 @@
+   ServiceUnavailable: "service_unavailable",
+   OrderNotFound: "order_not_found",
+   InvalidState: "invalid_state",
++  RateLimited: "rate_limited",
+   Unexpected: "internal_error"
+ }
+ 
+@@ -38,6 +48,8 @@
+       return `${error.service} is unavailable`
+     case "OrderNotFound":
+       return `order not found: ${error.orderId}`
++    case "RateLimited":
++      return `too many orders for ${error.customerId}`
+     case "InvalidState":
+       return `cannot ${error.action} an order that is ${error.status}`
+   }
+@@ -51,7 +63,14 @@
+ const INTERNAL: Response = { ok: false, error: { code: "internal_error", message: "unexpected failure" } }
+ 
+ /** The services that the composition root must provide. */
+-type AppServices = PaymentGateway | Inventory | Notifier | TimeSource | OrderRepository | WarningLog
++type AppServices =
++  | PaymentGateway
++  | Inventory
++  | Notifier
++  | RateLimiter
++  | TimeSource
++  | OrderRepository
++  | WarningLog
+ 
+ const dispatch = (command: Command): Effect.Effect<Order, AppError, AppServices> => {
+   switch (command.type) {
+@@ -74,6 +93,7 @@
+       driverGatewayLayer(drivers.gateway),
+       driverInventoryLayer(drivers.inventory),
+       driverNotifierLayer(drivers.notifier),
++      driverRateLimiterLayer(drivers.rateLimiter),
+       timeSourceLayer(drivers.clock),
+       inMemoryOrderRepositoryLayer,
+       warningLogLayer(messages)
+diff -ruN -x node_modules -x PROJECT.md a/src/ports/index.ts b/src/ports/index.ts
+--- a/src/ports/index.ts	2026-12-03 00:05:38
++++ b/src/ports/index.ts	2026-12-03 00:10:43
+@@ -5,6 +5,7 @@
+   OrderNotFound,
+   OutOfStock,
+   PaymentDeclined,
++  RateLimited,
+   ServiceUnavailable,
+   Unexpected
+ } from "../domain/errors.js"
+@@ -30,6 +31,10 @@
+ export class Notifier extends Context.Service<Notifier, {
+   sendReceipt(order: Order): Effect.Effect<void, NotifierFailed>
+ }>()("payments/ports/Notifier") {}
++
++export class RateLimiter extends Context.Service<RateLimiter, {
++  acquire(customerId: string): Effect.Effect<void, RateLimited | ServiceUnavailable | Unexpected>
++}>()("payments/ports/RateLimiter") {}
+ 
+ export class TimeSource extends Context.Service<TimeSource, {
+   readonly now: Effect.Effect<number>
+diff -ruN -x node_modules -x PROJECT.md a/src/usecases/placeOrder.ts b/src/usecases/placeOrder.ts
+--- a/src/usecases/placeOrder.ts	2026-12-03 00:05:38
++++ b/src/usecases/placeOrder.ts	2026-12-03 00:10:43
+@@ -2,7 +2,15 @@
+ import type { PlaceOrderCommand } from "../api.js"
+ import { priceItems, validatePlaceOrder } from "../domain/order.js"
+ import type { Order } from "../domain/order.js"
+-import { Inventory, Notifier, OrderRepository, PaymentGateway, TimeSource, WarningLog } from "../ports/index.js"
++import {
++  Inventory,
++  Notifier,
++  OrderRepository,
++  PaymentGateway,
++  RateLimiter,
++  TimeSource,
++  WarningLog
++} from "../ports/index.js"
+ 
+ /** A failed charge must not keep the stock reserved. */
+ const releaseAfterFailure = Effect.fn("releaseAfterFailure")(function*(reservationId: string) {
+@@ -32,6 +40,8 @@
+ 
+ export const placeOrder = Effect.fn("placeOrder")(function*(command: PlaceOrderCommand) {
+   yield* validatePlaceOrder(command)
++  const rateLimiter = yield* RateLimiter
++  yield* rateLimiter.acquire(command.customerId)
+   const totalCents = yield* priceItems(command.items)
+   const orders = yield* OrderRepository
+   const inventory = yield* Inventory
+diff -ruN -x node_modules -x PROJECT.md a/test/boundary.test.ts b/test/boundary.test.ts
+--- a/test/boundary.test.ts	2026-12-03 00:04:48
++++ b/test/boundary.test.ts	2026-12-03 00:11:01
+@@ -33,6 +33,7 @@
+       }
+     })
+     expect(drivers.calls).toEqual([
++      "rateLimiter.tryAcquire:cust_1",
+       "inventory.reserve:ord_1",
+       "gateway.charge:ord_1",
+       "notifier.sendReceipt:ord_1"

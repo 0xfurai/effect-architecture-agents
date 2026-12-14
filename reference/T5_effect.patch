@@ -1,0 +1,184 @@
+diff -ruN -x node_modules -x PROJECT.md a/src/api.ts b/src/api.ts
+--- a/src/api.ts	2026-12-03 00:04:48
++++ b/src/api.ts	2026-12-03 00:37:59
+@@ -42,11 +42,26 @@
+   readonly orderId: string
+ }
+ 
++export interface CancelOrdersCommand {
++  readonly type: "cancelOrders"
++  readonly orderIds: ReadonlyArray<string>
++}
++
++/** The outcome of one order in a `cancelOrders` command. */
++export type CancelResult =
++  | { readonly orderId: string; readonly ok: true; readonly order: OrderView }
++  | { readonly orderId: string; readonly ok: false; readonly code: ErrorCode }
++
++export interface CancelOrdersView {
++  readonly results: ReadonlyArray<CancelResult>
++}
++
+ export type Command =
+   | PlaceOrderCommand
+   | GetOrderCommand
+   | CancelOrderCommand
+   | ShipOrderCommand
++  | CancelOrdersCommand
+ 
+ export type ErrorCode =
+   | "validation_failed"
+@@ -59,7 +74,7 @@
+   | "internal_error"
+ 
+ export type Response =
+-  | { readonly ok: true; readonly value: OrderView }
++  | { readonly ok: true; readonly value: OrderView | CancelOrdersView }
+   | { readonly ok: false; readonly error: { readonly code: ErrorCode; readonly message: string } }
+ 
+ export interface App {
+diff -ruN -x node_modules -x PROJECT.md a/src/domain/errors.ts b/src/domain/errors.ts
+--- a/src/domain/errors.ts	2026-12-03 00:05:38
++++ b/src/domain/errors.ts	2026-12-03 00:37:59
+@@ -1,4 +1,5 @@
+ import { Schema } from "effect"
++import type { ErrorCode } from "../api.js"
+ 
+ /**
+  * Every failure of the service is a tagged error. An effect lists the failures
+@@ -51,3 +52,17 @@
+   | OrderNotFound
+   | InvalidState
+   | Unexpected
++
++/** The compiler rejects this table when an `AppError` has no code. */
++const CODES: { readonly [Tag in AppError["_tag"]]: ErrorCode } = {
++  ValidationFailed: "validation_failed",
++  UnknownSku: "unknown_sku",
++  OutOfStock: "out_of_stock",
++  PaymentDeclined: "payment_declined",
++  ServiceUnavailable: "service_unavailable",
++  OrderNotFound: "order_not_found",
++  InvalidState: "invalid_state",
++  Unexpected: "internal_error"
++}
++
++export const errorCode = (error: AppError): ErrorCode => CODES[error._tag]
+diff -ruN -x node_modules -x PROJECT.md a/src/index.ts b/src/index.ts
+--- a/src/index.ts	2026-12-03 00:05:46
++++ b/src/index.ts	2026-12-03 00:37:59
+@@ -1,28 +1,17 @@
+ import { Effect, Layer, ManagedRuntime } from "effect"
+-import type { App, Command, ErrorCode, Response } from "./api.js"
++import type { App, CancelOrdersView, Command, Response } from "./api.js"
+ import { driverGatewayLayer } from "./adapters/driverGateway.js"
+ import { driverInventoryLayer } from "./adapters/driverInventory.js"
+ import { driverNotifierLayer } from "./adapters/driverNotifier.js"
+ import { inMemoryOrderRepositoryLayer, timeSourceLayer, warningLogLayer } from "./adapters/memory.js"
++import { errorCode } from "./domain/errors.js"
+ import type { AppError } from "./domain/errors.js"
+ import type { Order } from "./domain/order.js"
+ import type { Drivers } from "./drivers.js"
+ import type { Inventory, Notifier, OrderRepository, PaymentGateway, TimeSource, WarningLog } from "./ports/index.js"
+-import { cancelOrder, getOrder, shipOrder } from "./usecases/orderLifecycle.js"
++import { cancelOrder, cancelOrders, getOrder, shipOrder } from "./usecases/orderLifecycle.js"
+ import { placeOrder } from "./usecases/placeOrder.js"
+ 
+-/** The compiler rejects this table when an `AppError` has no code. */
+-const CODES: { readonly [Tag in AppError["_tag"]]: ErrorCode } = {
+-  ValidationFailed: "validation_failed",
+-  UnknownSku: "unknown_sku",
+-  OutOfStock: "out_of_stock",
+-  PaymentDeclined: "payment_declined",
+-  ServiceUnavailable: "service_unavailable",
+-  OrderNotFound: "order_not_found",
+-  InvalidState: "invalid_state",
+-  Unexpected: "internal_error"
+-}
+-
+ function describe(error: AppError): string {
+   switch (error._tag) {
+     case "ValidationFailed":
+@@ -45,7 +34,7 @@
+ 
+ const toFailure = (error: AppError): Response => ({
+   ok: false,
+-  error: { code: CODES[error._tag], message: describe(error) }
++  error: { code: errorCode(error), message: describe(error) }
+ })
+ 
+ const INTERNAL: Response = { ok: false, error: { code: "internal_error", message: "unexpected failure" } }
+@@ -53,7 +42,7 @@
+ /** The services that the composition root must provide. */
+ type AppServices = PaymentGateway | Inventory | Notifier | TimeSource | OrderRepository | WarningLog
+ 
+-const dispatch = (command: Command): Effect.Effect<Order, AppError, AppServices> => {
++const dispatch = (command: Command): Effect.Effect<Order | CancelOrdersView, AppError, AppServices> => {
+   switch (command.type) {
+     case "placeOrder":
+       return placeOrder(command)
+@@ -63,6 +52,8 @@
+       return shipOrder(command.orderId)
+     case "cancelOrder":
+       return cancelOrder(command.orderId)
++    case "cancelOrders":
++      return cancelOrders(command.orderIds)
+   }
+ }
+ 
+diff -ruN -x node_modules -x PROJECT.md a/src/usecases/orderLifecycle.ts b/src/usecases/orderLifecycle.ts
+--- a/src/usecases/orderLifecycle.ts	2026-12-03 00:05:38
++++ b/src/usecases/orderLifecycle.ts	2026-12-03 00:37:59
+@@ -1,5 +1,6 @@
+ import { Effect } from "effect"
+-import { InvalidState } from "../domain/errors.js"
++import type { CancelResult } from "../api.js"
++import { errorCode, InvalidState } from "../domain/errors.js"
+ import type { Order } from "../domain/order.js"
+ import { Inventory, OrderRepository } from "../ports/index.js"
+ 
+@@ -33,4 +34,20 @@
+   const cancelled: Order = { ...order, status: "cancelled" }
+   yield* orders.save(cancelled)
+   return cancelled
++})
++
++/** Cancels several orders at the same time. One failed order does not stop the others. */
++export const cancelOrders = Effect.fn("cancelOrders")(function*(orderIds: ReadonlyArray<string>) {
++  const results = yield* Effect.forEach(
++    orderIds,
++    (orderId) =>
++      cancelOrder(orderId).pipe(
++        Effect.match({
++          onSuccess: (order): CancelResult => ({ orderId, ok: true, order }),
++          onFailure: (error): CancelResult => ({ orderId, ok: false, code: errorCode(error) })
++        })
++      ),
++    { concurrency: "unbounded" }
++  )
++  return { results }
+ })
+diff -ruN -x node_modules -x PROJECT.md a/test/boundary.test.ts b/test/boundary.test.ts
+--- a/test/boundary.test.ts	2026-12-03 00:04:48
++++ b/test/boundary.test.ts	2026-12-03 00:37:59
+@@ -68,9 +68,9 @@
+     const app = createApp(makeFakeDrivers())
+     await app.handle(order)
+     const shipped = await app.handle({ type: "shipOrder", orderId: "ord_1" })
+-    expect(shipped.ok && shipped.value.status).toBe("shipped")
++    expect(shipped.ok && "status" in shipped.value && shipped.value.status).toBe("shipped")
+     const fetched = await app.handle({ type: "getOrder", orderId: "ord_1" })
+-    expect(fetched.ok && fetched.value.status).toBe("shipped")
++    expect(fetched.ok && "status" in fetched.value && fetched.value.status).toBe("shipped")
+     const cancelled = await app.handle({ type: "cancelOrder", orderId: "ord_1" })
+     expect(!cancelled.ok && cancelled.error.code).toBe("invalid_state")
+   })
+@@ -80,7 +80,7 @@
+     const app = createApp(drivers)
+     await app.handle(order)
+     const cancelled = await app.handle({ type: "cancelOrder", orderId: "ord_1" })
+-    expect(cancelled.ok && cancelled.value.status).toBe("cancelled")
++    expect(cancelled.ok && "status" in cancelled.value && cancelled.value.status).toBe("cancelled")
+     expect(drivers.calls).toContain("inventory.release:res_1")
+   })
+ 

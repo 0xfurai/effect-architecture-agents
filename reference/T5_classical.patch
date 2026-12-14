@@ -1,0 +1,159 @@
+diff -ruN -x node_modules -x PROJECT.md a/src/api.ts b/src/api.ts
+--- a/src/api.ts	2026-12-03 00:03:28
++++ b/src/api.ts	2026-12-03 00:37:59
+@@ -42,11 +42,26 @@
+   readonly orderId: string
+ }
+ 
++export interface CancelOrdersCommand {
++  readonly type: "cancelOrders"
++  readonly orderIds: ReadonlyArray<string>
++}
++
++/** The outcome of one order in a `cancelOrders` command. */
++export type CancelResult =
++  | { readonly orderId: string; readonly ok: true; readonly order: OrderView }
++  | { readonly orderId: string; readonly ok: false; readonly code: ErrorCode }
++
++export interface CancelOrdersView {
++  readonly results: ReadonlyArray<CancelResult>
++}
++
+ export type Command =
+   | PlaceOrderCommand
+   | GetOrderCommand
+   | CancelOrderCommand
+   | ShipOrderCommand
++  | CancelOrdersCommand
+ 
+ export type ErrorCode =
+   | "validation_failed"
+@@ -59,7 +74,7 @@
+   | "internal_error"
+ 
+ export type Response =
+-  | { readonly ok: true; readonly value: OrderView }
++  | { readonly ok: true; readonly value: OrderView | CancelOrdersView }
+   | { readonly ok: false; readonly error: { readonly code: ErrorCode; readonly message: string } }
+ 
+ export interface App {
+diff -ruN -x node_modules -x PROJECT.md a/src/domain/errors.ts b/src/domain/errors.ts
+--- a/src/domain/errors.ts	2026-12-03 00:03:28
++++ b/src/domain/errors.ts	2026-12-03 00:37:59
+@@ -9,6 +9,11 @@
+   }
+ }
+ 
++/** The response code of any failure. An unknown failure is an internal error. */
++export function errorCode(error: unknown): ErrorCode {
++  return error instanceof AppError ? error.code : "internal_error"
++}
++
+ export class ValidationError extends AppError {
+   readonly code = "validation_failed"
+ }
+diff -ruN -x node_modules -x PROJECT.md a/src/index.ts b/src/index.ts
+--- a/src/index.ts	2026-12-03 00:03:28
++++ b/src/index.ts	2026-12-03 00:37:59
+@@ -1,19 +1,17 @@
+-import type { App, Command, Response } from "./api.js"
++import type { App, CancelOrdersView, Command, Response } from "./api.js"
+ import { DriverPaymentGateway } from "./adapters/driverGateway.js"
+ import { DriverInventory } from "./adapters/driverInventory.js"
+ import { DriverNotifier } from "./adapters/driverNotifier.js"
+ import { InMemoryOrderRepository, InMemoryWarningLog } from "./adapters/memory.js"
+-import { AppError } from "./domain/errors.js"
++import { AppError, errorCode } from "./domain/errors.js"
+ import type { Order } from "./domain/order.js"
+ import type { Drivers } from "./drivers.js"
+-import { CancelOrder, GetOrder, ShipOrder } from "./usecases/orderLifecycle.js"
++import { CancelOrder, CancelOrders, GetOrder, ShipOrder } from "./usecases/orderLifecycle.js"
+ import { PlaceOrder } from "./usecases/placeOrder.js"
+ 
+ function toFailure(error: unknown): Response {
+-  if (error instanceof AppError) {
+-    return { ok: false, error: { code: error.code, message: error.message } }
+-  }
+-  return { ok: false, error: { code: "internal_error", message: "unexpected failure" } }
++  const message = error instanceof AppError ? error.message : "unexpected failure"
++  return { ok: false, error: { code: errorCode(error), message } }
+ }
+ 
+ /** Composition root: builds the adapters and wires the use cases. */
+@@ -32,8 +30,9 @@
+   const getOrder = new GetOrder(orders)
+   const shipOrder = new ShipOrder(orders)
+   const cancelOrder = new CancelOrder(orders, inventory)
++  const cancelOrders = new CancelOrders(cancelOrder)
+ 
+-  const dispatch = (command: Command): Promise<Order> => {
++  const dispatch = (command: Command): Promise<Order | CancelOrdersView> => {
+     switch (command.type) {
+       case "placeOrder":
+         return placeOrder.execute(command)
+@@ -43,6 +42,8 @@
+         return shipOrder.execute(command.orderId)
+       case "cancelOrder":
+         return cancelOrder.execute(command.orderId)
++      case "cancelOrders":
++        return cancelOrders.execute(command.orderIds)
+     }
+   }
+ 
+diff -ruN -x node_modules -x PROJECT.md a/src/usecases/orderLifecycle.ts b/src/usecases/orderLifecycle.ts
+--- a/src/usecases/orderLifecycle.ts	2026-12-03 00:03:28
++++ b/src/usecases/orderLifecycle.ts	2026-12-03 00:37:59
+@@ -1,4 +1,5 @@
+-import { InvalidStateError, OrderNotFoundError } from "../domain/errors.js"
++import type { CancelOrdersView, CancelResult } from "../api.js"
++import { errorCode, InvalidStateError, OrderNotFoundError } from "../domain/errors.js"
+ import type { Order } from "../domain/order.js"
+ import type { Inventory, OrderRepository } from "../ports/index.js"
+ 
+@@ -49,5 +50,22 @@
+     const cancelled: Order = { ...order, status: "cancelled" }
+     this.orders.save(cancelled)
+     return cancelled
++  }
++}
++
++/** Cancels several orders at the same time. One failed order does not stop the others. */
++export class CancelOrders {
++  constructor(private readonly cancelOrder: CancelOrder) {}
++
++  async execute(orderIds: ReadonlyArray<string>): Promise<CancelOrdersView> {
++    return { results: await Promise.all(orderIds.map((orderId) => this.cancelOne(orderId))) }
++  }
++
++  private async cancelOne(orderId: string): Promise<CancelResult> {
++    try {
++      return { orderId, ok: true, order: await this.cancelOrder.execute(orderId) }
++    } catch (error) {
++      return { orderId, ok: false, code: errorCode(error) }
++    }
+   }
+ }
+diff -ruN -x node_modules -x PROJECT.md a/test/boundary.test.ts b/test/boundary.test.ts
+--- a/test/boundary.test.ts	2026-12-03 00:03:28
++++ b/test/boundary.test.ts	2026-12-03 00:37:59
+@@ -68,9 +68,9 @@
+     const app = createApp(makeFakeDrivers())
+     await app.handle(order)
+     const shipped = await app.handle({ type: "shipOrder", orderId: "ord_1" })
+-    expect(shipped.ok && shipped.value.status).toBe("shipped")
++    expect(shipped.ok && "status" in shipped.value && shipped.value.status).toBe("shipped")
+     const fetched = await app.handle({ type: "getOrder", orderId: "ord_1" })
+-    expect(fetched.ok && fetched.value.status).toBe("shipped")
++    expect(fetched.ok && "status" in fetched.value && fetched.value.status).toBe("shipped")
+     const cancelled = await app.handle({ type: "cancelOrder", orderId: "ord_1" })
+     expect(!cancelled.ok && cancelled.error.code).toBe("invalid_state")
+   })
+@@ -80,7 +80,7 @@
+     const app = createApp(drivers)
+     await app.handle(order)
+     const cancelled = await app.handle({ type: "cancelOrder", orderId: "ord_1" })
+-    expect(cancelled.ok && cancelled.value.status).toBe("cancelled")
++    expect(cancelled.ok && "status" in cancelled.value && cancelled.value.status).toBe("cancelled")
+     expect(drivers.calls).toContain("inventory.release:res_1")
+   })
+ 

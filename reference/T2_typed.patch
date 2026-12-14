@@ -1,0 +1,198 @@
+diff -ruN -x node_modules -x PROJECT.md a/src/adapters/driverRateLimiter.ts b/src/adapters/driverRateLimiter.ts
+--- a/src/adapters/driverRateLimiter.ts	1969-12-31 19:00:00
++++ b/src/adapters/driverRateLimiter.ts	2026-12-03 00:10:43
+@@ -0,0 +1,29 @@
++import type { ServiceUnavailable, Unexpected } from "../domain/errors.js"
++import { DriverError } from "../drivers.js"
++import type { RateLimiterDriver } from "../drivers.js"
++import type { RateLimiter } from "../ports/index.js"
++import { err, ok } from "../result.js"
++
++function translate(cause: unknown): ServiceUnavailable | Unexpected {
++  if (cause instanceof DriverError && cause.kind === "limiter_unavailable") {
++    return { _tag: "ServiceUnavailable", service: "rate limiter" }
++  }
++  return { _tag: "Unexpected", message: "rate limiter failed unexpectedly" }
++}
++
++export function makeDriverRateLimiter(driver: RateLimiterDriver): RateLimiter {
++  return {
++    async acquire(customerId) {
++      let allowed: unknown
++      try {
++        allowed = await driver.tryAcquire(customerId)
++      } catch (cause) {
++        return err(translate(cause))
++      }
++      if (typeof allowed !== "boolean") {
++        return err({ _tag: "Unexpected", message: "rate limiter returned a malformed answer" })
++      }
++      return allowed ? ok(undefined) : err({ _tag: "RateLimited", customerId })
++    }
++  }
++}
+diff -ruN -x node_modules -x PROJECT.md a/src/api.ts b/src/api.ts
+--- a/src/api.ts	2026-12-03 00:04:24
++++ b/src/api.ts	2026-12-03 00:10:43
+@@ -56,6 +56,7 @@
+   | "service_unavailable"
+   | "order_not_found"
+   | "invalid_state"
++  | "rate_limited"
+   | "internal_error"
+ 
+ export type Response =
+diff -ruN -x node_modules -x PROJECT.md a/src/domain/errors.ts b/src/domain/errors.ts
+--- a/src/domain/errors.ts	2026-12-03 00:04:24
++++ b/src/domain/errors.ts	2026-12-03 00:10:43
+@@ -23,7 +23,7 @@
+ 
+ export interface ServiceUnavailable {
+   readonly _tag: "ServiceUnavailable"
+-  readonly service: "gateway" | "inventory"
++  readonly service: "gateway" | "inventory" | "rate limiter"
+ }
+ 
+ export interface OrderNotFound {
+@@ -37,6 +37,11 @@
+   readonly status: string
+ }
+ 
++export interface RateLimited {
++  readonly _tag: "RateLimited"
++  readonly customerId: string
++}
++
+ /** A failure that the service does not know how to classify. */
+ export interface Unexpected {
+   readonly _tag: "Unexpected"
+@@ -58,4 +63,5 @@
+   | ServiceUnavailable
+   | OrderNotFound
+   | InvalidState
++  | RateLimited
+   | Unexpected
+diff -ruN -x node_modules -x PROJECT.md a/src/index.ts b/src/index.ts
+--- a/src/index.ts	2026-12-03 00:04:24
++++ b/src/index.ts	2026-12-03 00:10:43
+@@ -2,6 +2,7 @@
+ import { makeDriverGateway } from "./adapters/driverGateway.js"
+ import { makeDriverInventory } from "./adapters/driverInventory.js"
+ import { makeDriverNotifier } from "./adapters/driverNotifier.js"
++import { makeDriverRateLimiter } from "./adapters/driverRateLimiter.js"
+ import { makeInMemoryOrderRepository, makeInMemoryWarningLog } from "./adapters/memory.js"
+ import type { AppError } from "./domain/errors.js"
+ import type { Order } from "./domain/order.js"
+@@ -21,6 +22,7 @@
+   ServiceUnavailable: "service_unavailable",
+   OrderNotFound: "order_not_found",
+   InvalidState: "invalid_state",
++  RateLimited: "rate_limited",
+   Unexpected: "internal_error"
+ }
+ 
+@@ -39,6 +41,8 @@
+       return `${error.service} is unavailable`
+     case "OrderNotFound":
+       return `order not found: ${error.orderId}`
++    case "RateLimited":
++      return `too many orders for ${error.customerId}`
+     case "InvalidState":
+       return `cannot ${error.action} an order that is ${error.status}`
+     default:
+@@ -59,6 +63,7 @@
+     gateway: makeDriverGateway(drivers.gateway),
+     inventory: makeDriverInventory(drivers.inventory),
+     notifier: makeDriverNotifier(drivers.notifier),
++    rateLimiter: makeDriverRateLimiter(drivers.rateLimiter),
+     time: drivers.clock,
+     orders: makeInMemoryOrderRepository(),
+     warnings: makeInMemoryWarningLog()
+diff -ruN -x node_modules -x PROJECT.md a/src/ports/index.ts b/src/ports/index.ts
+--- a/src/ports/index.ts	2026-12-03 00:04:24
++++ b/src/ports/index.ts	2026-12-03 00:10:43
+@@ -2,6 +2,7 @@
+   NotifierFailed,
+   OutOfStock,
+   PaymentDeclined,
++  RateLimited,
+   ServiceUnavailable,
+   Unexpected
+ } from "../domain/errors.js"
+@@ -28,6 +29,10 @@
+ 
+ export interface Notifier {
+   sendReceipt(order: Order): Promise<Result<void, NotifierFailed>>
++}
++
++export interface RateLimiter {
++  acquire(customerId: string): Promise<Result<void, RateLimited | ServiceUnavailable | Unexpected>>
+ }
+ 
+ export interface TimeSource {
+diff -ruN -x node_modules -x PROJECT.md a/src/usecases/placeOrder.ts b/src/usecases/placeOrder.ts
+--- a/src/usecases/placeOrder.ts	2026-12-03 00:07:06
++++ b/src/usecases/placeOrder.ts	2026-12-03 00:10:43
+@@ -2,6 +2,7 @@
+ import type {
+   OutOfStock,
+   PaymentDeclined,
++  RateLimited,
+   ServiceUnavailable,
+   Unexpected,
+   UnknownSku,
+@@ -9,7 +10,15 @@
+ } from "../domain/errors.js"
+ import { priceItems, validatePlaceOrder } from "../domain/order.js"
+ import type { Order } from "../domain/order.js"
+-import type { Inventory, Notifier, OrderRepository, PaymentGateway, TimeSource, WarningLog } from "../ports/index.js"
++import type {
++  Inventory,
++  Notifier,
++  OrderRepository,
++  PaymentGateway,
++  RateLimiter,
++  TimeSource,
++  WarningLog
++} from "../ports/index.js"
+ import { ok } from "../result.js"
+ import type { Result } from "../result.js"
+ 
+@@ -17,6 +26,7 @@
+   readonly gateway: PaymentGateway
+   readonly inventory: Inventory
+   readonly notifier: Notifier
++  readonly rateLimiter: RateLimiter
+   readonly time: TimeSource
+   readonly orders: OrderRepository
+   readonly warnings: WarningLog
+@@ -27,6 +37,7 @@
+   | UnknownSku
+   | OutOfStock
+   | PaymentDeclined
++  | RateLimited
+   | ServiceUnavailable
+   | Unexpected
+ 
+@@ -57,6 +68,10 @@
+   const valid = validatePlaceOrder(command)
+   if (!valid.ok) {
+     return valid
++  }
++  const acquired = await deps.rateLimiter.acquire(command.customerId)
++  if (!acquired.ok) {
++    return acquired
+   }
+   const total = priceItems(command.items)
+   if (!total.ok) {
+diff -ruN -x node_modules -x PROJECT.md a/test/boundary.test.ts b/test/boundary.test.ts
+--- a/test/boundary.test.ts	2026-12-03 00:04:24
++++ b/test/boundary.test.ts	2026-12-03 00:10:59
+@@ -33,6 +33,7 @@
+       }
+     })
+     expect(drivers.calls).toEqual([
++      "rateLimiter.tryAcquire:cust_1",
+       "inventory.reserve:ord_1",
+       "gateway.charge:ord_1",
+       "notifier.sendReceipt:ord_1"

@@ -1,0 +1,53 @@
+diff -ruN -x node_modules -x PROJECT.md a/src/adapters/driverGateway.ts b/src/adapters/driverGateway.ts
+--- a/src/adapters/driverGateway.ts	2026-12-03 00:03:28
++++ b/src/adapters/driverGateway.ts	2026-12-03 00:37:10
+@@ -1,13 +1,21 @@
+-import { PaymentDeclinedError, ServiceUnavailableError, UnexpectedError } from "../domain/errors.js"
+-import type { AppError } from "../domain/errors.js"
++import { AppError, PaymentDeclinedError, ServiceUnavailableError, UnexpectedError } from "../domain/errors.js"
+ import { DriverError } from "../drivers.js"
+ import type { GatewayDriver } from "../drivers.js"
+ import type { PaymentGateway } from "../ports/index.js"
+ 
+ const DECLINED = new Set(["card_declined", "insufficient_funds"])
++export const MAX_CHARGE_ATTEMPTS = 3
++
++/** Only this failure is safe to try again: the gateway did not start the charge. */
++const isRetryable = (cause: unknown): boolean =>
++  cause instanceof DriverError && cause.kind === "gateway_unavailable"
++
+ const UNAVAILABLE = new Set(["gateway_unavailable", "timeout"])
+ 
+ function translate(cause: unknown): AppError {
++  if (cause instanceof AppError) {
++    return cause
++  }
+   if (cause instanceof DriverError && DECLINED.has(cause.kind)) {
+     return new PaymentDeclinedError(`payment declined: ${cause.kind}`)
+   }
+@@ -21,12 +29,20 @@
+   constructor(private readonly driver: GatewayDriver) {}
+ 
+   async charge(orderId: string, amountCents: number, cardToken: string): Promise<string> {
+-    let result: { readonly chargeId: string }
+-    try {
+-      result = await this.driver.charge({ orderId, amountCents, cardToken })
+-    } catch (cause) {
+-      throw translate(cause)
++    for (let attempt = 1; ; attempt++) {
++      try {
++        return await this.chargeOnce(orderId, amountCents, cardToken)
++      } catch (cause) {
++        if (!isRetryable(cause) || attempt >= MAX_CHARGE_ATTEMPTS) {
++          throw translate(cause)
++        }
++      }
+     }
++  }
++
++  /** One attempt. Rejects with the driver's own failure, so that `charge` can classify it. */
++  private async chargeOnce(orderId: string, amountCents: number, cardToken: string): Promise<string> {
++    const result = await this.driver.charge({ orderId, amountCents, cardToken })
+     if (typeof result?.chargeId !== "string" || result.chargeId.length === 0) {
+       throw new UnexpectedError("payment gateway returned a malformed charge")
+     }

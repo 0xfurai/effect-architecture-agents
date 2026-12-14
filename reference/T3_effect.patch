@@ -1,0 +1,26 @@
+diff -ruN -x node_modules -x PROJECT.md a/src/adapters/driverGateway.ts b/src/adapters/driverGateway.ts
+--- a/src/adapters/driverGateway.ts	2026-12-03 00:05:38
++++ b/src/adapters/driverGateway.ts	2026-12-03 00:36:30
+@@ -4,6 +4,8 @@
+ import type { GatewayDriver } from "../drivers.js"
+ import { PaymentGateway } from "../ports/index.js"
+ 
++export const CHARGE_TIMEOUT = "200 millis"
++
+ const DECLINED = new Set(["card_declined", "insufficient_funds"])
+ const UNAVAILABLE = new Set(["gateway_unavailable", "timeout"])
+ 
+@@ -25,7 +27,12 @@
+         const result = yield* Effect.tryPromise({
+           try: () => driver.charge({ orderId, amountCents, cardToken }),
+           catch: translate
+-        })
++        }).pipe(
++          Effect.timeoutOrElse({
++            duration: CHARGE_TIMEOUT,
++            orElse: () => Effect.fail(new ServiceUnavailable({ service: "gateway" }))
++          })
++        )
+         if (typeof result?.chargeId !== "string" || result.chargeId.length === 0) {
+           return yield* new Unexpected({ detail: "payment gateway returned a malformed charge" })
+         }

@@ -1,0 +1,792 @@
+{
+ "deepseek/deepseek-v4.1-flash-1017": {
+  "proportions": {
+   "classical": {
+    "perfect": {
+     "k": 25,
+     "n": 25,
+     "ci95": [
+      0.8668,
+      1.0
+     ]
+    },
+    "fault_ok": {
+     "k": 25,
+     "n": 25,
+     "ci95": [
+      0.8668,
+      1.0
+     ]
+    },
+    "functional_ok": {
+     "k": 25,
+     "n": 25,
+     "ci95": [
+      0.8668,
+      1.0
+     ]
+    },
+    "typecheck_ok": {
+     "k": 25,
+     "n": 25,
+     "ci95": [
+      0.8668,
+      1.0
+     ]
+    }
+   },
+   "effect_docs": {
+    "perfect": {
+     "k": 25,
+     "n": 25,
+     "ci95": [
+      0.8668,
+      1.0
+     ]
+    },
+    "fault_ok": {
+     "k": 25,
+     "n": 25,
+     "ci95": [
+      0.8668,
+      1.0
+     ]
+    },
+    "functional_ok": {
+     "k": 25,
+     "n": 25,
+     "ci95": [
+      0.8668,
+      1.0
+     ]
+    },
+    "typecheck_ok": {
+     "k": 25,
+     "n": 25,
+     "ci95": [
+      0.8668,
+      1.0
+     ]
+    }
+   },
+   "effect_nodocs": {
+    "perfect": {
+     "k": 25,
+     "n": 25,
+     "ci95": [
+      0.8668,
+      1.0
+     ]
+    },
+    "fault_ok": {
+     "k": 25,
+     "n": 25,
+     "ci95": [
+      0.8668,
+      1.0
+     ]
+    },
+    "functional_ok": {
+     "k": 25,
+     "n": 25,
+     "ci95": [
+      0.8668,
+      1.0
+     ]
+    },
+    "typecheck_ok": {
+     "k": 25,
+     "n": 25,
+     "ci95": [
+      0.8668,
+      1.0
+     ]
+    }
+   },
+   "effect": {
+    "perfect": {
+     "k": 25,
+     "n": 25,
+     "ci95": [
+      0.8668,
+      1.0
+     ]
+    },
+    "fault_ok": {
+     "k": 25,
+     "n": 25,
+     "ci95": [
+      0.8668,
+      1.0
+     ]
+    },
+    "functional_ok": {
+     "k": 25,
+     "n": 25,
+     "ci95": [
+      0.8668,
+      1.0
+     ]
+    },
+    "typecheck_ok": {
+     "k": 25,
+     "n": 25,
+     "ci95": [
+      0.8668,
+      1.0
+     ]
+    }
+   },
+   "typed": {
+    "perfect": {
+     "k": 25,
+     "n": 25,
+     "ci95": [
+      0.8668,
+      1.0
+     ]
+    },
+    "fault_ok": {
+     "k": 25,
+     "n": 25,
+     "ci95": [
+      0.8668,
+      1.0
+     ]
+    },
+    "functional_ok": {
+     "k": 25,
+     "n": 25,
+     "ci95": [
+      0.8668,
+      1.0
+     ]
+    },
+    "typecheck_ok": {
+     "k": 25,
+     "n": 25,
+     "ci95": [
+      0.8668,
+      1.0
+     ]
+    }
+   }
+  },
+  "binary": {
+   "perfect": {
+    "classical vs typed": {
+     "left": [
+      25,
+      25
+     ],
+     "right": [
+      25,
+      25
+     ],
+     "p_fisher": 1.0,
+     "diff_ci95": [
+      -0.1332,
+      0.1332
+     ],
+     "p_holm": 1.0
+    },
+    "classical vs effect": {
+     "left": [
+      25,
+      25
+     ],
+     "right": [
+      25,
+      25
+     ],
+     "p_fisher": 1.0,
+     "diff_ci95": [
+      -0.1332,
+      0.1332
+     ],
+     "p_holm": 1.0
+    },
+    "typed vs effect": {
+     "left": [
+      25,
+      25
+     ],
+     "right": [
+      25,
+      25
+     ],
+     "p_fisher": 1.0,
+     "diff_ci95": [
+      -0.1332,
+      0.1332
+     ],
+     "p_holm": 1.0
+    },
+    "effect vs effect_nodocs": {
+     "left": [
+      25,
+      25
+     ],
+     "right": [
+      25,
+      25
+     ],
+     "p_fisher": 1.0,
+     "diff_ci95": [
+      -0.1332,
+      0.1332
+     ],
+     "p_holm": 1.0
+    },
+    "effect vs effect_docs": {
+     "left": [
+      25,
+      25
+     ],
+     "right": [
+      25,
+      25
+     ],
+     "p_fisher": 1.0,
+     "diff_ci95": [
+      -0.1332,
+      0.1332
+     ],
+     "p_holm": 1.0
+    },
+    "effect_nodocs vs effect_docs": {
+     "left": [
+      25,
+      25
+     ],
+     "right": [
+      25,
+      25
+     ],
+     "p_fisher": 1.0,
+     "diff_ci95": [
+      -0.1332,
+      0.1332
+     ],
+     "p_holm": 1.0
+    }
+   },
+   "fault_ok": {
+    "classical vs typed": {
+     "left": [
+      25,
+      25
+     ],
+     "right": [
+      25,
+      25
+     ],
+     "p_fisher": 1.0,
+     "diff_ci95": [
+      -0.1332,
+      0.1332
+     ],
+     "p_holm": 1.0
+    },
+    "classical vs effect": {
+     "left": [
+      25,
+      25
+     ],
+     "right": [
+      25,
+      25
+     ],
+     "p_fisher": 1.0,
+     "diff_ci95": [
+      -0.1332,
+      0.1332
+     ],
+     "p_holm": 1.0
+    },
+    "typed vs effect": {
+     "left": [
+      25,
+      25
+     ],
+     "right": [
+      25,
+      25
+     ],
+     "p_fisher": 1.0,
+     "diff_ci95": [
+      -0.1332,
+      0.1332
+     ],
+     "p_holm": 1.0
+    },
+    "effect vs effect_nodocs": {
+     "left": [
+      25,
+      25
+     ],
+     "right": [
+      25,
+      25
+     ],
+     "p_fisher": 1.0,
+     "diff_ci95": [
+      -0.1332,
+      0.1332
+     ],
+     "p_holm": 1.0
+    },
+    "effect vs effect_docs": {
+     "left": [
+      25,
+      25
+     ],
+     "right": [
+      25,
+      25
+     ],
+     "p_fisher": 1.0,
+     "diff_ci95": [
+      -0.1332,
+      0.1332
+     ],
+     "p_holm": 1.0
+    },
+    "effect_nodocs vs effect_docs": {
+     "left": [
+      25,
+      25
+     ],
+     "right": [
+      25,
+      25
+     ],
+     "p_fisher": 1.0,
+     "diff_ci95": [
+      -0.1332,
+      0.1332
+     ],
+     "p_holm": 1.0
+    }
+   },
+   "functional_ok": {
+    "classical vs typed": {
+     "left": [
+      25,
+      25
+     ],
+     "right": [
+      25,
+      25
+     ],
+     "p_fisher": 1.0,
+     "diff_ci95": [
+      -0.1332,
+      0.1332
+     ],
+     "p_holm": 1.0
+    },
+    "classical vs effect": {
+     "left": [
+      25,
+      25
+     ],
+     "right": [
+      25,
+      25
+     ],
+     "p_fisher": 1.0,
+     "diff_ci95": [
+      -0.1332,
+      0.1332
+     ],
+     "p_holm": 1.0
+    },
+    "typed vs effect": {
+     "left": [
+      25,
+      25
+     ],
+     "right": [
+      25,
+      25
+     ],
+     "p_fisher": 1.0,
+     "diff_ci95": [
+      -0.1332,
+      0.1332
+     ],
+     "p_holm": 1.0
+    },
+    "effect vs effect_nodocs": {
+     "left": [
+      25,
+      25
+     ],
+     "right": [
+      25,
+      25
+     ],
+     "p_fisher": 1.0,
+     "diff_ci95": [
+      -0.1332,
+      0.1332
+     ],
+     "p_holm": 1.0
+    },
+    "effect vs effect_docs": {
+     "left": [
+      25,
+      25
+     ],
+     "right": [
+      25,
+      25
+     ],
+     "p_fisher": 1.0,
+     "diff_ci95": [
+      -0.1332,
+      0.1332
+     ],
+     "p_holm": 1.0
+    },
+    "effect_nodocs vs effect_docs": {
+     "left": [
+      25,
+      25
+     ],
+     "right": [
+      25,
+      25
+     ],
+     "p_fisher": 1.0,
+     "diff_ci95": [
+      -0.1332,
+      0.1332
+     ],
+     "p_holm": 1.0
+    }
+   },
+   "typecheck_ok": {
+    "classical vs typed": {
+     "left": [
+      25,
+      25
+     ],
+     "right": [
+      25,
+      25
+     ],
+     "p_fisher": 1.0,
+     "diff_ci95": [
+      -0.1332,
+      0.1332
+     ],
+     "p_holm": 1.0
+    },
+    "classical vs effect": {
+     "left": [
+      25,
+      25
+     ],
+     "right": [
+      25,
+      25
+     ],
+     "p_fisher": 1.0,
+     "diff_ci95": [
+      -0.1332,
+      0.1332
+     ],
+     "p_holm": 1.0
+    },
+    "typed vs effect": {
+     "left": [
+      25,
+      25
+     ],
+     "right": [
+      25,
+      25
+     ],
+     "p_fisher": 1.0,
+     "diff_ci95": [
+      -0.1332,
+      0.1332
+     ],
+     "p_holm": 1.0
+    },
+    "effect vs effect_nodocs": {
+     "left": [
+      25,
+      25
+     ],
+     "right": [
+      25,
+      25
+     ],
+     "p_fisher": 1.0,
+     "diff_ci95": [
+      -0.1332,
+      0.1332
+     ],
+     "p_holm": 1.0
+    },
+    "effect vs effect_docs": {
+     "left": [
+      25,
+      25
+     ],
+     "right": [
+      25,
+      25
+     ],
+     "p_fisher": 1.0,
+     "diff_ci95": [
+      -0.1332,
+      0.1332
+     ],
+     "p_holm": 1.0
+    },
+    "effect_nodocs vs effect_docs": {
+     "left": [
+      25,
+      25
+     ],
+     "right": [
+      25,
+      25
+     ],
+     "p_fisher": 1.0,
+     "diff_ci95": [
+      -0.1332,
+      0.1332
+     ],
+     "p_holm": 1.0
+    }
+   }
+  },
+  "cost": {
+   "turns": {
+    "classical vs typed": {
+     "left_mean": 29.08,
+     "diff_right_minus_left": 1.88,
+     "relative": 0.0646,
+     "p_perm": 0.0611,
+     "p_holm": 0.18329
+    },
+    "classical vs effect": {
+     "left_mean": 29.08,
+     "diff_right_minus_left": 8.36,
+     "relative": 0.2875,
+     "p_perm": 5e-05,
+     "p_holm": 0.0003
+    },
+    "typed vs effect": {
+     "left_mean": 30.96,
+     "diff_right_minus_left": 6.48,
+     "relative": 0.2093,
+     "p_perm": 0.0002,
+     "p_holm": 0.001
+    },
+    "effect vs effect_nodocs": {
+     "left_mean": 37.44,
+     "diff_right_minus_left": -2.12,
+     "relative": -0.0566,
+     "p_perm": 0.19539,
+     "p_holm": 0.24659
+    },
+    "effect vs effect_docs": {
+     "left_mean": 37.44,
+     "diff_right_minus_left": 2.52,
+     "relative": 0.0673,
+     "p_perm": 0.12329,
+     "p_holm": 0.24659
+    },
+    "effect_nodocs vs effect_docs": {
+     "left_mean": 35.32,
+     "diff_right_minus_left": 4.64,
+     "relative": 0.1314,
+     "p_perm": 0.00295,
+     "p_holm": 0.0118
+    }
+   },
+   "tokens": {
+    "classical vs typed": {
+     "left_mean": 307345.08,
+     "diff_right_minus_left": 12349.48,
+     "relative": 0.0402,
+     "p_perm": 0.60067,
+     "p_holm": 0.60067
+    },
+    "classical vs effect": {
+     "left_mean": 307345.08,
+     "diff_right_minus_left": 259547.68,
+     "relative": 0.8445,
+     "p_perm": 5e-05,
+     "p_holm": 0.0003
+    },
+    "typed vs effect": {
+     "left_mean": 319694.56,
+     "diff_right_minus_left": 247198.2,
+     "relative": 0.7732,
+     "p_perm": 0.0001,
+     "p_holm": 0.0004
+    },
+    "effect vs effect_nodocs": {
+     "left_mean": 566892.76,
+     "diff_right_minus_left": -123092.44,
+     "relative": -0.2171,
+     "p_perm": 0.0141,
+     "p_holm": 0.0282
+    },
+    "effect vs effect_docs": {
+     "left_mean": 566892.76,
+     "diff_right_minus_left": 178540.04,
+     "relative": 0.3149,
+     "p_perm": 0.00025,
+     "p_holm": 0.00075
+    },
+    "effect_nodocs vs effect_docs": {
+     "left_mean": 443800.32,
+     "diff_right_minus_left": 301632.48,
+     "relative": 0.6797,
+     "p_perm": 5e-05,
+     "p_holm": 0.0003
+    }
+   },
+   "output_tokens": {
+    "classical vs typed": {
+     "left_mean": 7908.96,
+     "diff_right_minus_left": 730.56,
+     "relative": 0.0924,
+     "p_perm": 0.20619,
+     "p_holm": 0.30258
+    },
+    "classical vs effect": {
+     "left_mean": 7908.96,
+     "diff_right_minus_left": 2107.08,
+     "relative": 0.2664,
+     "p_perm": 0.0019,
+     "p_holm": 0.0095
+    },
+    "typed vs effect": {
+     "left_mean": 8639.52,
+     "diff_right_minus_left": 1376.52,
+     "relative": 0.1593,
+     "p_perm": 0.04845,
+     "p_holm": 0.14534
+    },
+    "effect vs effect_nodocs": {
+     "left_mean": 10016.04,
+     "diff_right_minus_left": -1210.68,
+     "relative": -0.1209,
+     "p_perm": 0.0189,
+     "p_holm": 0.0756
+    },
+    "effect vs effect_docs": {
+     "left_mean": 10016.04,
+     "diff_right_minus_left": 830.48,
+     "relative": 0.0829,
+     "p_perm": 0.15129,
+     "p_holm": 0.30258
+    },
+    "effect_nodocs vs effect_docs": {
+     "left_mean": 8805.36,
+     "diff_right_minus_left": 2041.16,
+     "relative": 0.2318,
+     "p_perm": 0.0003,
+     "p_holm": 0.0018
+    }
+   },
+   "wall_s": {
+    "classical vs typed": {
+     "left_mean": 49.956,
+     "diff_right_minus_left": 8.22,
+     "relative": 0.1645,
+     "p_perm": 0.21324,
+     "p_holm": 0.77771
+    },
+    "classical vs effect": {
+     "left_mean": 49.956,
+     "diff_right_minus_left": 18.852,
+     "relative": 0.3774,
+     "p_perm": 0.005,
+     "p_holm": 0.03
+    },
+    "typed vs effect": {
+     "left_mean": 58.176,
+     "diff_right_minus_left": 10.632,
+     "relative": 0.1828,
+     "p_perm": 0.18539,
+     "p_holm": 0.77771
+    },
+    "effect vs effect_nodocs": {
+     "left_mean": 68.808,
+     "diff_right_minus_left": 6.352,
+     "relative": 0.0923,
+     "p_perm": 0.47288,
+     "p_holm": 0.94575
+    },
+    "effect vs effect_docs": {
+     "left_mean": 68.808,
+     "diff_right_minus_left": 12.352,
+     "relative": 0.1795,
+     "p_perm": 0.15554,
+     "p_holm": 0.77771
+    },
+    "effect_nodocs vs effect_docs": {
+     "left_mean": 75.16,
+     "diff_right_minus_left": 6.0,
+     "relative": 0.0798,
+     "p_perm": 0.54462,
+     "p_holm": 0.94575
+    }
+   },
+   "fault_fraction": {
+    "classical vs typed": {
+     "left_mean": 1.0,
+     "diff_right_minus_left": 0.0,
+     "relative": 0.0,
+     "p_perm": 1.0,
+     "p_holm": 1.0
+    },
+    "classical vs effect": {
+     "left_mean": 1.0,
+     "diff_right_minus_left": 0.0,
+     "relative": 0.0,
+     "p_perm": 1.0,
+     "p_holm": 1.0
+    },
+    "typed vs effect": {
+     "left_mean": 1.0,
+     "diff_right_minus_left": 0.0,
+     "relative": 0.0,
+     "p_perm": 1.0,
+     "p_holm": 1.0
+    },
+    "effect vs effect_nodocs": {
+     "left_mean": 1.0,
+     "diff_right_minus_left": 0.0,
+     "relative": 0.0,
+     "p_perm": 1.0,
+     "p_holm": 1.0
+    },
+    "effect vs effect_docs": {
+     "left_mean": 1.0,
+     "diff_right_minus_left": 0.0,
+     "relative": 0.0,
+     "p_perm": 1.0,
+     "p_holm": 1.0
+    },
+    "effect_nodocs vs effect_docs": {
+     "left_mean": 1.0,
+     "diff_right_minus_left": 0.0,
+     "relative": 0.0,
+     "p_perm": 1.0,
+     "p_holm": 1.0
+    }
+   }
+  }
+ }
+}

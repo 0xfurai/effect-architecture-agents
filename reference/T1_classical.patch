@@ -1,0 +1,149 @@
+diff -ruN -x node_modules -x PROJECT.md a/src/adapters/driverGateway.ts b/src/adapters/driverGateway.ts
+--- a/src/adapters/driverGateway.ts	2026-12-03 00:03:28
++++ b/src/adapters/driverGateway.ts	2026-12-03 00:09:33
+@@ -1,4 +1,4 @@
+-import { PaymentDeclinedError, ServiceUnavailableError, UnexpectedError } from "../domain/errors.js"
++import { PaymentDeclinedError, RefundFailedError, ServiceUnavailableError, UnexpectedError } from "../domain/errors.js"
+ import type { AppError } from "../domain/errors.js"
+ import { DriverError } from "../drivers.js"
+ import type { GatewayDriver } from "../drivers.js"
+@@ -8,6 +8,9 @@
+ const UNAVAILABLE = new Set(["gateway_unavailable", "timeout"])
+ 
+ function translate(cause: unknown): AppError {
++  if (cause instanceof DriverError && cause.kind === "refund_rejected") {
++    return new RefundFailedError("the gateway rejected the refund")
++  }
+   if (cause instanceof DriverError && DECLINED.has(cause.kind)) {
+     return new PaymentDeclinedError(`payment declined: ${cause.kind}`)
+   }
+@@ -31,5 +34,18 @@
+       throw new UnexpectedError("payment gateway returned a malformed charge")
+     }
+     return result.chargeId
++  }
++
++  async refund(chargeId: string, amountCents: number): Promise<string> {
++    let result: { readonly refundId: string }
++    try {
++      result = await this.driver.refund({ chargeId, amountCents })
++    } catch (cause) {
++      throw translate(cause)
++    }
++    if (typeof result?.refundId !== "string" || result.refundId.length === 0) {
++      throw new UnexpectedError("payment gateway returned a malformed refund")
++    }
++    return result.refundId
+   }
+ }
+diff -ruN -x node_modules -x PROJECT.md a/src/api.ts b/src/api.ts
+--- a/src/api.ts	2026-12-03 00:03:28
++++ b/src/api.ts	2026-12-03 00:09:33
+@@ -17,6 +17,8 @@
+   readonly reservationId: string
+   readonly receiptSent: boolean
+   readonly createdAt: number
++  /** Present after the charge was refunded. */
++  readonly refundId?: string
+ }
+ 
+ export interface PlaceOrderCommand {
+@@ -56,6 +58,7 @@
+   | "service_unavailable"
+   | "order_not_found"
+   | "invalid_state"
++  | "refund_failed"
+   | "internal_error"
+ 
+ export type Response =
+diff -ruN -x node_modules -x PROJECT.md a/src/domain/errors.ts b/src/domain/errors.ts
+--- a/src/domain/errors.ts	2026-12-03 00:03:28
++++ b/src/domain/errors.ts	2026-12-03 00:09:33
+@@ -37,6 +37,10 @@
+   readonly code = "invalid_state"
+ }
+ 
++export class RefundFailedError extends AppError {
++  readonly code = "refund_failed"
++}
++
+ /** A failure that the service does not know how to classify. */
+ export class UnexpectedError extends AppError {
+   readonly code = "internal_error"
+diff -ruN -x node_modules -x PROJECT.md a/src/index.ts b/src/index.ts
+--- a/src/index.ts	2026-12-03 00:03:28
++++ b/src/index.ts	2026-12-03 00:09:33
+@@ -21,8 +21,9 @@
+   const orders = new InMemoryOrderRepository()
+   const warnings = new InMemoryWarningLog()
+   const inventory = new DriverInventory(drivers.inventory)
++  const gateway = new DriverPaymentGateway(drivers.gateway)
+   const placeOrder = new PlaceOrder({
+-    gateway: new DriverPaymentGateway(drivers.gateway),
++    gateway,
+     inventory,
+     notifier: new DriverNotifier(drivers.notifier),
+     time: drivers.clock,
+@@ -31,7 +32,7 @@
+   })
+   const getOrder = new GetOrder(orders)
+   const shipOrder = new ShipOrder(orders)
+-  const cancelOrder = new CancelOrder(orders, inventory)
++  const cancelOrder = new CancelOrder(orders, inventory, gateway, warnings)
+ 
+   const dispatch = (command: Command): Promise<Order> => {
+     switch (command.type) {
+diff -ruN -x node_modules -x PROJECT.md a/src/ports/index.ts b/src/ports/index.ts
+--- a/src/ports/index.ts	2026-12-03 00:03:28
++++ b/src/ports/index.ts	2026-12-03 00:09:33
+@@ -4,6 +4,8 @@
+ /** Throws `PaymentDeclinedError`, `ServiceUnavailableError` or `UnexpectedError`. */
+ export interface PaymentGateway {
+   charge(orderId: string, amountCents: number, cardToken: string): Promise<string>
++  /** Throws `RefundFailedError`, `ServiceUnavailableError` or `UnexpectedError`. */
++  refund(chargeId: string, amountCents: number): Promise<string>
+ }
+ 
+ /** Throws `OutOfStockError`, `ServiceUnavailableError` or `UnexpectedError`. */
+diff -ruN -x node_modules -x PROJECT.md a/src/usecases/orderLifecycle.ts b/src/usecases/orderLifecycle.ts
+--- a/src/usecases/orderLifecycle.ts	2026-12-03 00:03:28
++++ b/src/usecases/orderLifecycle.ts	2026-12-03 00:09:33
+@@ -1,6 +1,6 @@
+ import { InvalidStateError, OrderNotFoundError } from "../domain/errors.js"
+ import type { Order } from "../domain/order.js"
+-import type { Inventory, OrderRepository } from "../ports/index.js"
++import type { Inventory, OrderRepository, PaymentGateway, WarningLog } from "../ports/index.js"
+ 
+ function requireOrder(orders: OrderRepository, orderId: string): Order {
+   const order = orders.find(orderId)
+@@ -39,15 +39,27 @@
+ export class CancelOrder {
+   constructor(
+     private readonly orders: OrderRepository,
+-    private readonly inventory: Inventory
++    private readonly inventory: Inventory,
++    private readonly gateway: PaymentGateway,
++    private readonly warnings: WarningLog
+   ) {}
+ 
+   async execute(orderId: string): Promise<Order> {
+     const order = requireOrder(this.orders, orderId)
+     requirePaid(order, "cancel")
+-    await this.inventory.release(order.reservationId)
+-    const cancelled: Order = { ...order, status: "cancelled" }
++    const refundId = await this.gateway.refund(order.chargeId, order.totalCents)
++    await this.releaseAfterRefund(order.reservationId)
++    const cancelled: Order = { ...order, status: "cancelled", refundId }
+     this.orders.save(cancelled)
+     return cancelled
++  }
++
++  /** The money is back with the customer, so a failed release cannot fail the cancel. */
++  private async releaseAfterRefund(reservationId: string): Promise<void> {
++    try {
++      await this.inventory.release(reservationId)
++    } catch {
++      this.warnings.warn(`inventory.release failed: ${reservationId}`)
++    }
+   }
+ }

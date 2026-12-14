@@ -1,0 +1,10 @@
+{
+  "name": "payments-hidden-suites",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "fast-check": "^4.0.0",
+    "typescript": "^5.9.0",
+    "vitest": "^3.0.0"
+  }
+}

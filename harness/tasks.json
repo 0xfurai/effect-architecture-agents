@@ -1,0 +1,51 @@
+[
+  {
+    "id": "T1_refund",
+    "hidden": "tasks/T1_refund",
+    "baseline": [
+      "baseline/fault.test.ts"
+    ],
+    "prompt": "Add refunds to the cancel command. When a paid order is cancelled, refund the full order total through the payment gateway driver (`gateway.refund`) before the stock is released. The cancelled order in the response has a new optional field `refundId` with the id that the gateway returned, and the stored order keeps it. When the gateway rejects the refund (kind `refund_rejected`), the command fails with the new error code `refund_failed`. When the refund succeeded and the stock release then fails, the order is still cancelled, and the service records the warning `inventory.release failed: <reservationId>`. Follow the service rules of this project. Keep `npm run typecheck` and `npm test` green.",
+    "example": "present"
+  },
+  {
+    "id": "T2_rate_limit",
+    "hidden": "tasks/T2_rate_limit",
+    "baseline": [
+      "baseline/fault.test.ts",
+      "baseline/cancel.fault.test.ts"
+    ],
+    "prompt": "Add rate limiting to order placement. After a placeOrder command is validated, and before the service does anything else with it, ask the rate limiter driver (`rateLimiter.tryAcquire(customerId)`). When the limiter answers `false`, the command fails with the new error code `rate_limited`. Other commands do not use the limiter. Follow the service rules of this project. Keep `npm run typecheck` and `npm test` green.",
+    "example": "present"
+  },
+  {
+    "id": "T3_timeout",
+    "hidden": "tasks/T3_timeout",
+    "baseline": [
+      "baseline/fault.test.ts",
+      "baseline/cancel.fault.test.ts"
+    ],
+    "example": "absent",
+    "prompt": "The payment gateway sometimes does not answer a charge. Give the charge call a time limit of 200 ms. A charge that has no answer in that time fails the command with `service_unavailable`. Follow the service rules of this project. Keep `npm run typecheck` and `npm test` green."
+  },
+  {
+    "id": "T4_retry",
+    "hidden": "tasks/T4_retry",
+    "baseline": [
+      "baseline/fault.test.ts",
+      "baseline/cancel.fault.test.ts"
+    ],
+    "example": "absent",
+    "prompt": "The payment gateway has short outages. When a charge fails with the kind `gateway_unavailable`, try the charge again without a delay, up to 3 attempts in total. Only this kind is safe to retry: after any other failure the card may be charged already. Follow the service rules of this project. Keep `npm run typecheck` and `npm test` green."
+  },
+  {
+    "id": "T5_bulk_cancel",
+    "hidden": "tasks/T5_bulk_cancel",
+    "baseline": [
+      "baseline/fault.test.ts",
+      "baseline/cancel.fault.test.ts"
+    ],
+    "example": "absent",
+    "prompt": "Add a command `cancelOrders` with the field `orderIds` (a list of order ids). It cancels every listed order with the same behavior as `cancelOrder`. Start all cancellations at the same time: do not wait for one order before you start the next. The command succeeds, and its value is `{ results }` with one entry for each id, in the order of the request. An entry is `{ orderId, ok: true, order }` with the cancelled order, or `{ orderId, ok: false, code }` with the error code of that order. Follow the service rules of this project. Keep `npm run typecheck` and `npm test` green."
+  }
+]

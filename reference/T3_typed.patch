@@ -1,0 +1,61 @@
+diff -ruN -x node_modules -x PROJECT.md a/src/adapters/driverGateway.ts b/src/adapters/driverGateway.ts
+--- a/src/adapters/driverGateway.ts	2026-12-03 00:04:24
++++ b/src/adapters/driverGateway.ts	2026-12-03 00:36:30
+@@ -3,7 +3,11 @@
+ import type { GatewayDriver } from "../drivers.js"
+ import type { PaymentGateway } from "../ports/index.js"
+ import { err, ok } from "../result.js"
++import { withTimeout } from "./timeout.js"
++import type { Timed } from "./timeout.js"
+ 
++export const CHARGE_TIMEOUT_MS = 200
++
+ const DECLINED = new Set(["card_declined", "insufficient_funds"])
+ const UNAVAILABLE = new Set(["gateway_unavailable", "timeout"])
+ 
+@@ -20,12 +24,16 @@
+ export function makeDriverGateway(driver: GatewayDriver): PaymentGateway {
+   return {
+     async charge(orderId, amountCents, cardToken) {
+-      let result: { readonly chargeId: string }
++      let timed: Timed<{ readonly chargeId: string }>
+       try {
+-        result = await driver.charge({ orderId, amountCents, cardToken })
++        timed = await withTimeout(driver.charge({ orderId, amountCents, cardToken }), CHARGE_TIMEOUT_MS)
+       } catch (cause) {
+         return err(translate(cause))
+       }
++      if (timed.timedOut) {
++        return err({ _tag: "ServiceUnavailable", service: "gateway" })
++      }
++      const result = timed.value
+       if (typeof result?.chargeId !== "string" || result.chargeId.length === 0) {
+         return err({ _tag: "Unexpected", message: "payment gateway returned a malformed charge" })
+       }
+diff -ruN -x node_modules -x PROJECT.md a/src/adapters/timeout.ts b/src/adapters/timeout.ts
+--- a/src/adapters/timeout.ts	1969-12-31 19:00:00
++++ b/src/adapters/timeout.ts	2026-12-03 00:36:30
+@@ -0,0 +1,23 @@
++export type Timed<T> =
++  | { readonly timedOut: true }
++  | { readonly timedOut: false; readonly value: T }
++
++/**
++ * Resolves with `timedOut: true` when `promise` does not settle in `ms`. A
++ * result that arrives later is ignored. Rejects when `promise` rejects in time.
++ */
++export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<Timed<T>> {
++  return new Promise<Timed<T>>((resolve, reject) => {
++    const timer = setTimeout(() => resolve({ timedOut: true }), ms)
++    promise.then(
++      (value) => {
++        clearTimeout(timer)
++        resolve({ timedOut: false, value })
++      },
++      (cause) => {
++        clearTimeout(timer)
++        reject(cause)
++      }
++    )
++  })
++}

@@ -1,0 +1,155 @@
+diff -ruN -x node_modules -x PROJECT.md a/src/adapters/driverGateway.ts b/src/adapters/driverGateway.ts
+--- a/src/adapters/driverGateway.ts	2026-12-03 00:05:38
++++ b/src/adapters/driverGateway.ts	2026-12-03 00:10:05
+@@ -1,5 +1,5 @@
+ import { Effect, Layer } from "effect"
+-import { PaymentDeclined, ServiceUnavailable, Unexpected } from "../domain/errors.js"
++import { PaymentDeclined, RefundFailed, ServiceUnavailable, Unexpected } from "../domain/errors.js"
+ import { DriverError } from "../drivers.js"
+ import type { GatewayDriver } from "../drivers.js"
+ import { PaymentGateway } from "../ports/index.js"
+@@ -17,6 +17,16 @@
+   return new Unexpected({ detail: "payment gateway failed unexpectedly" })
+ }
+ 
++function translateRefund(cause: unknown): RefundFailed | ServiceUnavailable | Unexpected {
++  if (cause instanceof DriverError && cause.kind === "refund_rejected") {
++    return new RefundFailed()
++  }
++  if (cause instanceof DriverError && UNAVAILABLE.has(cause.kind)) {
++    return new ServiceUnavailable({ service: "gateway" })
++  }
++  return new Unexpected({ detail: "payment gateway failed unexpectedly" })
++}
++
+ export const driverGatewayLayer = (driver: GatewayDriver): Layer.Layer<PaymentGateway> =>
+   Layer.succeed(
+     PaymentGateway,
+@@ -30,6 +40,17 @@
+           return yield* new Unexpected({ detail: "payment gateway returned a malformed charge" })
+         }
+         return result.chargeId
++      }),
++
++      refund: Effect.fn("PaymentGateway.refund")(function*(chargeId, amountCents) {
++        const result = yield* Effect.tryPromise({
++          try: () => driver.refund({ chargeId, amountCents }),
++          catch: translateRefund
++        })
++        if (typeof result?.refundId !== "string" || result.refundId.length === 0) {
++          return yield* new Unexpected({ detail: "payment gateway returned a malformed refund" })
++        }
++        return result.refundId
+       })
+     })
+   )
+diff -ruN -x node_modules -x PROJECT.md a/src/api.ts b/src/api.ts
+--- a/src/api.ts	2026-12-03 00:04:48
++++ b/src/api.ts	2026-12-03 00:10:05
+@@ -17,6 +17,8 @@
+   readonly reservationId: string
+   readonly receiptSent: boolean
+   readonly createdAt: number
++  /** Present after the charge was refunded. */
++  readonly refundId?: string
+ }
+ 
+ export interface PlaceOrderCommand {
+@@ -56,6 +58,7 @@
+   | "service_unavailable"
+   | "order_not_found"
+   | "invalid_state"
++  | "refund_failed"
+   | "internal_error"
+ 
+ export type Response =
+diff -ruN -x node_modules -x PROJECT.md a/src/domain/errors.ts b/src/domain/errors.ts
+--- a/src/domain/errors.ts	2026-12-03 00:05:38
++++ b/src/domain/errors.ts	2026-12-03 00:10:05
+@@ -31,6 +31,8 @@
+   status: Schema.String
+ }) {}
+ 
++export class RefundFailed extends Schema.TaggedError<RefundFailed>()("RefundFailed", {}) {}
++
+ /** A failure that the service does not know how to classify. */
+ export class Unexpected extends Schema.TaggedError<Unexpected>()("Unexpected", {
+   detail: Schema.String
+@@ -50,4 +52,5 @@
+   | ServiceUnavailable
+   | OrderNotFound
+   | InvalidState
++  | RefundFailed
+   | Unexpected
+diff -ruN -x node_modules -x PROJECT.md a/src/index.ts b/src/index.ts
+--- a/src/index.ts	2026-12-03 00:05:46
++++ b/src/index.ts	2026-12-03 00:10:05
+@@ -20,6 +20,7 @@
+   ServiceUnavailable: "service_unavailable",
+   OrderNotFound: "order_not_found",
+   InvalidState: "invalid_state",
++  RefundFailed: "refund_failed",
+   Unexpected: "internal_error"
+ }
+ 
+@@ -38,6 +39,8 @@
+       return `${error.service} is unavailable`
+     case "OrderNotFound":
+       return `order not found: ${error.orderId}`
++    case "RefundFailed":
++      return "the gateway rejected the refund"
+     case "InvalidState":
+       return `cannot ${error.action} an order that is ${error.status}`
+   }
+diff -ruN -x node_modules -x PROJECT.md a/src/ports/index.ts b/src/ports/index.ts
+--- a/src/ports/index.ts	2026-12-03 00:05:38
++++ b/src/ports/index.ts	2026-12-03 00:10:05
+@@ -5,6 +5,7 @@
+   OrderNotFound,
+   OutOfStock,
+   PaymentDeclined,
++  RefundFailed,
+   ServiceUnavailable,
+   Unexpected
+ } from "../domain/errors.js"
+@@ -17,6 +18,10 @@
+     amountCents: number,
+     cardToken: string
+   ): Effect.Effect<string, PaymentDeclined | ServiceUnavailable | Unexpected>
++  refund(
++    chargeId: string,
++    amountCents: number
++  ): Effect.Effect<string, RefundFailed | ServiceUnavailable | Unexpected>
+ }>()("payments/ports/PaymentGateway") {}
+ 
+ export class Inventory extends Context.Service<Inventory, {
+diff -ruN -x node_modules -x PROJECT.md a/src/usecases/orderLifecycle.ts b/src/usecases/orderLifecycle.ts
+--- a/src/usecases/orderLifecycle.ts	2026-12-03 00:05:38
++++ b/src/usecases/orderLifecycle.ts	2026-12-03 00:10:05
+@@ -1,7 +1,7 @@
+ import { Effect } from "effect"
+ import { InvalidState } from "../domain/errors.js"
+ import type { Order } from "../domain/order.js"
+-import { Inventory, OrderRepository } from "../ports/index.js"
++import { Inventory, OrderRepository, PaymentGateway, WarningLog } from "../ports/index.js"
+ 
+ const findPaidOrder = Effect.fn("findPaidOrder")(function*(orderId: string, action: string) {
+   const orders = yield* OrderRepository
+@@ -28,9 +28,15 @@
+ export const cancelOrder = Effect.fn("cancelOrder")(function*(orderId: string) {
+   const orders = yield* OrderRepository
+   const inventory = yield* Inventory
++  const gateway = yield* PaymentGateway
++  const warnings = yield* WarningLog
+   const order = yield* findPaidOrder(orderId, "cancel")
+-  yield* inventory.release(order.reservationId)
+-  const cancelled: Order = { ...order, status: "cancelled" }
++  const refundId = yield* gateway.refund(order.chargeId, order.totalCents)
++  // The money is back with the customer, so a failed release cannot fail the cancel.
++  yield* inventory.release(order.reservationId).pipe(
++    Effect.catch(() => warnings.warn(`inventory.release failed: ${order.reservationId}`))
++  )
++  const cancelled: Order = { ...order, status: "cancelled", refundId }
+   yield* orders.save(cancelled)
+   return cancelled
+ })

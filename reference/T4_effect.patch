@@ -1,0 +1,31 @@
+diff -ruN -x node_modules -x PROJECT.md a/src/adapters/driverGateway.ts b/src/adapters/driverGateway.ts
+--- a/src/adapters/driverGateway.ts	2026-12-03 00:05:38
++++ b/src/adapters/driverGateway.ts	2026-12-03 00:37:10
+@@ -5,6 +5,12 @@
+ import { PaymentGateway } from "../ports/index.js"
+ 
+ const DECLINED = new Set(["card_declined", "insufficient_funds"])
++export const MAX_CHARGE_ATTEMPTS = 3
++
++/** Only this failure is safe to try again: the gateway did not start the charge. */
++const isRetryable = (cause: unknown): boolean =>
++  cause instanceof DriverError && cause.kind === "gateway_unavailable"
++
+ const UNAVAILABLE = new Set(["gateway_unavailable", "timeout"])
+ 
+ function translate(cause: unknown): PaymentDeclined | ServiceUnavailable | Unexpected {
+@@ -24,8 +30,12 @@
+       charge: Effect.fn("PaymentGateway.charge")(function*(orderId, amountCents, cardToken) {
+         const result = yield* Effect.tryPromise({
+           try: () => driver.charge({ orderId, amountCents, cardToken }),
+-          catch: translate
+-        })
++          // Keep the driver's own failure until the retries are done.
++          catch: (cause) => cause
++        }).pipe(
++          Effect.retry({ times: MAX_CHARGE_ATTEMPTS - 1, while: isRetryable }),
++          Effect.mapError(translate)
++        )
+         if (typeof result?.chargeId !== "string" || result.chargeId.length === 0) {
+           return yield* new Unexpected({ detail: "payment gateway returned a malformed charge" })
+         }

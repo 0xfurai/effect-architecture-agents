@@ -1,0 +1,134 @@
+diff -ruN -x node_modules -x PROJECT.md a/src/adapters/driverRateLimiter.ts b/src/adapters/driverRateLimiter.ts
+--- a/src/adapters/driverRateLimiter.ts	1969-12-31 19:00:00
++++ b/src/adapters/driverRateLimiter.ts	2026-12-03 00:10:43
+@@ -0,0 +1,26 @@
++import { RateLimitedError, ServiceUnavailableError, UnexpectedError } from "../domain/errors.js"
++import { DriverError } from "../drivers.js"
++import type { RateLimiterDriver } from "../drivers.js"
++import type { RateLimiter } from "../ports/index.js"
++
++export class DriverRateLimiter implements RateLimiter {
++  constructor(private readonly driver: RateLimiterDriver) {}
++
++  async acquire(customerId: string): Promise<void> {
++    let allowed: unknown
++    try {
++      allowed = await this.driver.tryAcquire(customerId)
++    } catch (cause) {
++      if (cause instanceof DriverError && cause.kind === "limiter_unavailable") {
++        throw new ServiceUnavailableError("rate limiter is unavailable")
++      }
++      throw new UnexpectedError("rate limiter failed unexpectedly")
++    }
++    if (typeof allowed !== "boolean") {
++      throw new UnexpectedError("rate limiter returned a malformed answer")
++    }
++    if (!allowed) {
++      throw new RateLimitedError(`too many orders for ${customerId}`)
++    }
++  }
++}
+diff -ruN -x node_modules -x PROJECT.md a/src/api.ts b/src/api.ts
+--- a/src/api.ts	2026-12-03 00:03:28
++++ b/src/api.ts	2026-12-03 00:10:43
+@@ -56,6 +56,7 @@
+   | "service_unavailable"
+   | "order_not_found"
+   | "invalid_state"
++  | "rate_limited"
+   | "internal_error"
+ 
+ export type Response =
+diff -ruN -x node_modules -x PROJECT.md a/src/domain/errors.ts b/src/domain/errors.ts
+--- a/src/domain/errors.ts	2026-12-03 00:03:28
++++ b/src/domain/errors.ts	2026-12-03 00:10:43
+@@ -37,6 +37,10 @@
+   readonly code = "invalid_state"
+ }
+ 
++export class RateLimitedError extends AppError {
++  readonly code = "rate_limited"
++}
++
+ /** A failure that the service does not know how to classify. */
+ export class UnexpectedError extends AppError {
+   readonly code = "internal_error"
+diff -ruN -x node_modules -x PROJECT.md a/src/index.ts b/src/index.ts
+--- a/src/index.ts	2026-12-03 00:03:28
++++ b/src/index.ts	2026-12-03 00:10:43
+@@ -2,6 +2,7 @@
+ import { DriverPaymentGateway } from "./adapters/driverGateway.js"
+ import { DriverInventory } from "./adapters/driverInventory.js"
+ import { DriverNotifier } from "./adapters/driverNotifier.js"
++import { DriverRateLimiter } from "./adapters/driverRateLimiter.js"
+ import { InMemoryOrderRepository, InMemoryWarningLog } from "./adapters/memory.js"
+ import { AppError } from "./domain/errors.js"
+ import type { Order } from "./domain/order.js"
+@@ -25,6 +26,7 @@
+     gateway: new DriverPaymentGateway(drivers.gateway),
+     inventory,
+     notifier: new DriverNotifier(drivers.notifier),
++    rateLimiter: new DriverRateLimiter(drivers.rateLimiter),
+     time: drivers.clock,
+     orders,
+     warnings
+diff -ruN -x node_modules -x PROJECT.md a/src/ports/index.ts b/src/ports/index.ts
+--- a/src/ports/index.ts	2026-12-03 00:03:28
++++ b/src/ports/index.ts	2026-12-03 00:10:43
+@@ -17,6 +17,11 @@
+   sendReceipt(order: Order): Promise<void>
+ }
+ 
++/** Throws `RateLimitedError`, `ServiceUnavailableError` or `UnexpectedError`. */
++export interface RateLimiter {
++  acquire(customerId: string): Promise<void>
++}
++
+ export interface TimeSource {
+   now(): number
+ }
+diff -ruN -x node_modules -x PROJECT.md a/src/usecases/placeOrder.ts b/src/usecases/placeOrder.ts
+--- a/src/usecases/placeOrder.ts	2026-12-03 00:03:28
++++ b/src/usecases/placeOrder.ts	2026-12-03 00:10:43
+@@ -1,12 +1,21 @@
+ import type { PlaceOrderCommand } from "../api.js"
+ import { priceItems, validatePlaceOrder } from "../domain/order.js"
+ import type { Order } from "../domain/order.js"
+-import type { Inventory, Notifier, OrderRepository, PaymentGateway, TimeSource, WarningLog } from "../ports/index.js"
++import type {
++  Inventory,
++  Notifier,
++  OrderRepository,
++  PaymentGateway,
++  RateLimiter,
++  TimeSource,
++  WarningLog
++} from "../ports/index.js"
+ 
+ export interface PlaceOrderDeps {
+   readonly gateway: PaymentGateway
+   readonly inventory: Inventory
+   readonly notifier: Notifier
++  readonly rateLimiter: RateLimiter
+   readonly time: TimeSource
+   readonly orders: OrderRepository
+   readonly warnings: WarningLog
+@@ -17,6 +26,7 @@
+ 
+   async execute(command: PlaceOrderCommand): Promise<Order> {
+     validatePlaceOrder(command)
++    await this.deps.rateLimiter.acquire(command.customerId)
+     const totalCents = priceItems(command.items)
+     const orderId = this.deps.orders.nextId()
+     const reservationId = await this.deps.inventory.reserve(orderId, command.items)
+diff -ruN -x node_modules -x PROJECT.md a/test/boundary.test.ts b/test/boundary.test.ts
+--- a/test/boundary.test.ts	2026-12-03 00:03:28
++++ b/test/boundary.test.ts	2026-12-03 00:10:58
+@@ -33,6 +33,7 @@
+       }
+     })
+     expect(drivers.calls).toEqual([
++      "rateLimiter.tryAcquire:cust_1",
+       "inventory.reserve:ord_1",
+       "gateway.charge:ord_1",
+       "notifier.sendReceipt:ord_1"

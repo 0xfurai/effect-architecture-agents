@@ -1,0 +1,176 @@
+diff -ruN -x node_modules -x PROJECT.md a/src/adapters/driverGateway.ts b/src/adapters/driverGateway.ts
+--- a/src/adapters/driverGateway.ts	2026-12-03 00:04:24
++++ b/src/adapters/driverGateway.ts	2026-12-03 00:10:03
+@@ -1,4 +1,4 @@
+-import type { PaymentDeclined, ServiceUnavailable, Unexpected } from "../domain/errors.js"
++import type { PaymentDeclined, RefundFailed, ServiceUnavailable, Unexpected } from "../domain/errors.js"
+ import { DriverError } from "../drivers.js"
+ import type { GatewayDriver } from "../drivers.js"
+ import type { PaymentGateway } from "../ports/index.js"
+@@ -17,6 +17,16 @@
+   return { _tag: "Unexpected", message: "payment gateway failed unexpectedly" }
+ }
+ 
++function translateRefund(cause: unknown): RefundFailed | ServiceUnavailable | Unexpected {
++  if (cause instanceof DriverError && cause.kind === "refund_rejected") {
++    return { _tag: "RefundFailed" }
++  }
++  if (cause instanceof DriverError && UNAVAILABLE.has(cause.kind)) {
++    return { _tag: "ServiceUnavailable", service: "gateway" }
++  }
++  return { _tag: "Unexpected", message: "payment gateway failed unexpectedly" }
++}
++
+ export function makeDriverGateway(driver: GatewayDriver): PaymentGateway {
+   return {
+     async charge(orderId, amountCents, cardToken) {
+@@ -30,6 +40,19 @@
+         return err({ _tag: "Unexpected", message: "payment gateway returned a malformed charge" })
+       }
+       return ok(result.chargeId)
++    },
++
++    async refund(chargeId, amountCents) {
++      let result: { readonly refundId: string }
++      try {
++        result = await driver.refund({ chargeId, amountCents })
++      } catch (cause) {
++        return err(translateRefund(cause))
++      }
++      if (typeof result?.refundId !== "string" || result.refundId.length === 0) {
++        return err({ _tag: "Unexpected", message: "payment gateway returned a malformed refund" })
++      }
++      return ok(result.refundId)
+     }
+   }
+ }
+diff -ruN -x node_modules -x PROJECT.md a/src/api.ts b/src/api.ts
+--- a/src/api.ts	2026-12-03 00:04:24
++++ b/src/api.ts	2026-12-03 00:10:03
+@@ -17,6 +17,8 @@
+   readonly reservationId: string
+   readonly receiptSent: boolean
+   readonly createdAt: number
++  /** Present after the charge was refunded. */
++  readonly refundId?: string
+ }
+ 
+ export interface PlaceOrderCommand {
+@@ -56,6 +58,7 @@
+   | "service_unavailable"
+   | "order_not_found"
+   | "invalid_state"
++  | "refund_failed"
+   | "internal_error"
+ 
+ export type Response =
+diff -ruN -x node_modules -x PROJECT.md a/src/domain/errors.ts b/src/domain/errors.ts
+--- a/src/domain/errors.ts	2026-12-03 00:04:24
++++ b/src/domain/errors.ts	2026-12-03 00:10:03
+@@ -37,6 +37,10 @@
+   readonly status: string
+ }
+ 
++export interface RefundFailed {
++  readonly _tag: "RefundFailed"
++}
++
+ /** A failure that the service does not know how to classify. */
+ export interface Unexpected {
+   readonly _tag: "Unexpected"
+@@ -58,4 +62,5 @@
+   | ServiceUnavailable
+   | OrderNotFound
+   | InvalidState
++  | RefundFailed
+   | Unexpected
+diff -ruN -x node_modules -x PROJECT.md a/src/index.ts b/src/index.ts
+--- a/src/index.ts	2026-12-03 00:04:24
++++ b/src/index.ts	2026-12-03 00:10:03
+@@ -21,6 +21,7 @@
+   ServiceUnavailable: "service_unavailable",
+   OrderNotFound: "order_not_found",
+   InvalidState: "invalid_state",
++  RefundFailed: "refund_failed",
+   Unexpected: "internal_error"
+ }
+ 
+@@ -39,6 +40,8 @@
+       return `${error.service} is unavailable`
+     case "OrderNotFound":
+       return `order not found: ${error.orderId}`
++    case "RefundFailed":
++      return "the gateway rejected the refund"
+     case "InvalidState":
+       return `cannot ${error.action} an order that is ${error.status}`
+     default:
+diff -ruN -x node_modules -x PROJECT.md a/src/ports/index.ts b/src/ports/index.ts
+--- a/src/ports/index.ts	2026-12-03 00:04:24
++++ b/src/ports/index.ts	2026-12-03 00:10:03
+@@ -2,6 +2,7 @@
+   NotifierFailed,
+   OutOfStock,
+   PaymentDeclined,
++  RefundFailed,
+   ServiceUnavailable,
+   Unexpected
+ } from "../domain/errors.js"
+@@ -16,6 +17,10 @@
+     amountCents: number,
+     cardToken: string
+   ): Promise<Result<string, PaymentDeclined | ServiceUnavailable | Unexpected>>
++  refund(
++    chargeId: string,
++    amountCents: number
++  ): Promise<Result<string, RefundFailed | ServiceUnavailable | Unexpected>>
+ }
+ 
+ export interface Inventory {
+diff -ruN -x node_modules -x PROJECT.md a/src/usecases/orderLifecycle.ts b/src/usecases/orderLifecycle.ts
+--- a/src/usecases/orderLifecycle.ts	2026-12-03 00:04:24
++++ b/src/usecases/orderLifecycle.ts	2026-12-03 00:10:03
+@@ -1,6 +1,6 @@
+-import type { InvalidState, OrderNotFound, ServiceUnavailable, Unexpected } from "../domain/errors.js"
++import type { InvalidState, OrderNotFound, RefundFailed, ServiceUnavailable, Unexpected } from "../domain/errors.js"
+ import type { Order } from "../domain/order.js"
+-import type { Inventory, OrderRepository } from "../ports/index.js"
++import type { Inventory, OrderRepository, PaymentGateway, WarningLog } from "../ports/index.js"
+ import { err, ok } from "../result.js"
+ import type { Result } from "../result.js"
+ 
+@@ -41,19 +41,31 @@
+   return ok(shipped)
+ }
+ 
++export interface CancelOrderDeps {
++  readonly orders: OrderRepository
++  readonly inventory: Inventory
++  readonly gateway: PaymentGateway
++  readonly warnings: WarningLog
++}
++
+ export async function cancelOrder(
+-  deps: { readonly orders: OrderRepository; readonly inventory: Inventory },
++  deps: CancelOrderDeps,
+   orderId: string
+-): Promise<Result<Order, OrderNotFound | InvalidState | ServiceUnavailable | Unexpected>> {
++): Promise<Result<Order, OrderNotFound | InvalidState | RefundFailed | ServiceUnavailable | Unexpected>> {
+   const paid = findPaidOrder(deps.orders, orderId, "cancel")
+   if (!paid.ok) {
+     return paid
+   }
++  const refund = await deps.gateway.refund(paid.value.chargeId, paid.value.totalCents)
++  if (!refund.ok) {
++    return refund
++  }
++  // The money is back with the customer, so a failed release cannot fail the cancel.
+   const released = await deps.inventory.release(paid.value.reservationId)
+   if (!released.ok) {
+-    return released
++    deps.warnings.warn(`inventory.release failed: ${paid.value.reservationId}`)
+   }
+-  const cancelled: Order = { ...paid.value, status: "cancelled" }
++  const cancelled: Order = { ...paid.value, status: "cancelled", refundId: refund.value }
+   deps.orders.save(cancelled)
+   return ok(cancelled)
+ }

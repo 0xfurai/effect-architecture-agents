@@ -1,0 +1,63 @@
+diff -ruN -x node_modules -x PROJECT.md a/src/adapters/driverGateway.ts b/src/adapters/driverGateway.ts
+--- a/src/adapters/driverGateway.ts	2026-12-03 00:04:24
++++ b/src/adapters/driverGateway.ts	2026-12-03 00:37:10
+@@ -5,6 +5,12 @@
+ import { err, ok } from "../result.js"
+ 
+ const DECLINED = new Set(["card_declined", "insufficient_funds"])
++export const MAX_CHARGE_ATTEMPTS = 3
++
++/** Only this failure is safe to try again: the gateway did not start the charge. */
++const isRetryable = (cause: unknown): boolean =>
++  cause instanceof DriverError && cause.kind === "gateway_unavailable"
++
+ const UNAVAILABLE = new Set(["gateway_unavailable", "timeout"])
+ 
+ function translate(cause: unknown): PaymentDeclined | ServiceUnavailable | Unexpected {
+@@ -17,19 +23,37 @@
+   return { _tag: "Unexpected", message: "payment gateway failed unexpectedly" }
+ }
+ 
++type Attempt =
++  | { readonly retry: true }
++  | { readonly retry: false; readonly result: Awaited<ReturnType<PaymentGateway["charge"]>> }
++
+ export function makeDriverGateway(driver: GatewayDriver): PaymentGateway {
++  /** One attempt. `retry` is true only when another attempt is allowed and safe. */
++  const chargeOnce = async (
++    request: Parameters<GatewayDriver["charge"]>[0],
++    lastAttempt: boolean
++  ): Promise<Attempt> => {
++    let result: { readonly chargeId: string }
++    try {
++      result = await driver.charge(request)
++    } catch (cause) {
++      return isRetryable(cause) && !lastAttempt ? { retry: true } : { retry: false, result: err(translate(cause)) }
++    }
++    if (typeof result?.chargeId !== "string" || result.chargeId.length === 0) {
++      const error = { _tag: "Unexpected", message: "payment gateway returned a malformed charge" } as const
++      return { retry: false, result: err(error) }
++    }
++    return { retry: false, result: ok(result.chargeId) }
++  }
++
+   return {
+     async charge(orderId, amountCents, cardToken) {
+-      let result: { readonly chargeId: string }
+-      try {
+-        result = await driver.charge({ orderId, amountCents, cardToken })
+-      } catch (cause) {
+-        return err(translate(cause))
++      for (let attempt = 1; ; attempt++) {
++        const outcome = await chargeOnce({ orderId, amountCents, cardToken }, attempt >= MAX_CHARGE_ATTEMPTS)
++        if (!outcome.retry) {
++          return outcome.result
++        }
+       }
+-      if (typeof result?.chargeId !== "string" || result.chargeId.length === 0) {
+-        return err({ _tag: "Unexpected", message: "payment gateway returned a malformed charge" })
+-      }
+-      return ok(result.chargeId)
+     }
+   }
+ }

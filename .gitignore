@@ -1,0 +1,4 @@
+node_modules/
+__pycache__/
+harness/runs_*.log
+.venv/
